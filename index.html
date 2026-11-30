@@ -1591,7 +1591,7 @@ $('relTodo').onchange=ev=>{const t=ev.target,v=t.value===''?null:+t.value;if(v==
   if(t.dataset.tc){const[id,m]=t.dataset.tc.split('|');{const c=compteurs.find(x=>x.id===id);addActu('c_'+id+'_'+m,'Relevé '+(c?c.nom:'compteur')+' '+ymL(m)+' : '+fmt(v,v%1?1:0)+(c&&c.unite?' '+c.unite:''))}setDoc(doc(db,'compteurs',id),{valeurs:{[m]:v}},{merge:true}).catch(()=>{refus();todoPending=true;renderTodo()})}};
 $('relTodo').addEventListener('focusout',()=>setTimeout(()=>{if(todoPending&&!$('relTodo').contains(document.activeElement))renderTodo()},0));
 $('relTodo').onkeydown=ev=>{if(ev.key!=='Enter'||ev.target.tagName!=='INPUT')return;ev.preventDefault();const i=[...$('relTodo').querySelectorAll('input')],n=i[i.indexOf(ev.target)+1];if(n)n.focus();else ev.target.blur()};
-function ecoBoxes(ref,tag,fn){
+function ecoBoxes(ref,tag,fn,onlyT){
   const noms={g:['Gaz','--gaz'],e:['Électricité','--elec'],t:['Total gaz + électricité','--ink']},res={},T={sav:0,s0:0,eur:0,ng:0,n:0};
   ['g','e'].forEach(k=>{
     let s1=0,s0=0,n=0;
@@ -1603,7 +1603,7 @@ function ecoBoxes(ref,tag,fn){
     T.n++;T.sav+=sav;T.s0+=s0/1000;if(pr!=null)T.eur+=sav*pr;else T.ng++;
   });
   res.t=T.n?{sav:T.sav,q:T.s0?T.sav/T.s0*100:0,eur:T.ng===T.n?null:T.eur,part:T.ng>0}:null;
-  return ['t','g','e'].map(k=>{
+  return (onlyT?['t']:['t','g','e']).map(k=>{
     const [lib,cv]=noms[k],r=res[k];let mw='–',cl='var(--mute)',pc='<small style="color:var(--mute)">Pas de comparaison avec '+ref+'</small>';
     if(r){const sav=r.sav,sg=sav>0?'-':sav<0?'+':'';
       cl=sav>0?'var(--ok)':sav<0?'var(--bad)':'var(--mute)';
@@ -1624,7 +1624,7 @@ function sideEco(){
         cur=null;if(py!=null){const b=val(py,k);let same=0,rest=0;a.forEach((v,i)=>{if(v!=null)same+=b[i];else rest+=b[i]});if(same>0)cur=act+act/same*rest}
         if(cur==null)cur=act/n*12}
       return{base,cur}};
-    $('sRef').innerHTML=ecoBoxes(REF,'Année '+year+' vs '+REF,fn)+(prov?'<p class="note" style="margin:0">Année '+year+' en cours : estimation de la consommation sur 12 mois (saisonnalité d’une année complète, sinon moyenne mensuelle) comparée à l’année complète '+REF+'.</p>':'')}
+    $('sRef').innerHTML=ecoBoxes(REF,'Année '+year+' vs '+REF,fn,true)+(prov?'<p class="note" style="margin:0">Année '+year+' en cours : estimation de la consommation sur 12 mois (saisonnalité d’une année complète, sinon moyenne mensuelle) comparée à l’année complète '+REF+'.</p>':'')}
 }
 let editP=null;
 const pData=()=>({nom:$('pn').value.trim(),resp:$('pr').value.trim(),desc:$('pdesc').value.trim(),duree:$('pdur').value===''?null:{n:+$('pdur').value,u:$('pdu').value},cout:num($('pcout').value),gain:num($('pgain').value),confort:num($('pconf').value),ext:$('pext').checked});
