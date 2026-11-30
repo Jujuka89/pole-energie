@@ -861,6 +861,10 @@ function rapportProjet(id){
 
 const LIGHT={'--evt':'#c2255c','--ink':'#1d2528','--mute':'#667075','--line':'#dde0dc','--card':'#ffffff','--elec':'#2b7de9','--gaz':'#e6b800','--prev':'#b9bfc2','--ok':'#0f9d3a','--bad':'#e11d2e'};
 function withLight(fn){const r=document.documentElement;Object.entries(LIGHT).forEach(([k,v])=>r.style.setProperty(k,v));try{return fn()}finally{Object.keys(LIGHT).forEach(k=>r.style.removeProperty(k))}}
+/* SVG -> image JPEG (pour le rapport PDF) */
+function svgImg(svg,w,h){return new Promise(res=>{const im=new Image();
+  im.onload=()=>{try{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.92))}catch(e){res(null)}};
+  im.onerror=()=>res(null);im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
 function cfgImg(cf,wpx,hpx){
   const cv=document.createElement('canvas');cv.width=wpx;cv.height=hpx;
   cf.options.responsive=false;cf.options.animation=false;cf.options.devicePixelRatio=2;
@@ -868,9 +872,14 @@ function cfgImg(cf,wpx,hpx){
   const ch=new Chart(cv,cf),img=ch.toBase64Image('image/jpeg',0.9);ch.destroy();return img;
 }
 function ctlMonths(p){if(!p.termine)return null;const d=new Date(p.termine+'T00:00'),n=new Date();return Math.max(0,Math.min(12,(n.getFullYear()*12+n.getMonth())-(d.getFullYear()*12+d.getMonth())))}
-function rapportGeneral(){
+async function rapportGeneral(){
   if(!window.jspdf){alert('Le module PDF n’est pas chargé. Vérifiez votre connexion.');return}
   if(!data.some(d=>d.m.startsWith(year+'-'))&&!Object.keys(totaux).length){alert('Aucun relevé pour '+year+'.');return}
+  /* jauge DJU Unique de l'année (haut de la page DJU), transformée en image pour le bas du rapport */
+  let gimg=null;{const y0=djuYear;try{djuYear=year;
+    if(Array.from({length:12},(_,i)=>{const k=year+'-'+String(i+1).padStart(2,'0');return dju[k]!=null||djuC[k]!=null}).some(Boolean)){
+      const svg=withLight(()=>djuGaugeU('r')).replace(/var\((--[\w-]+)\)/g,(m,k)=>LIGHT[k]||m).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace('width="100%"','width="760" height="146"');
+      gimg=await svgImg(svg,760,146)}}catch(e){gimg=null}finally{djuYear=y0}}
   const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),M=14,W=210,L=W-2*M;
   const pf=t=>String(t==null?'':t).replace(/[\u202f\u00a0]/g,' ').replace(/[–\u2212]/g,'-').replace(/[▲▼]\s*/g,'').replace(/€/g,'EUR').replace(/≈/g,'~').replace(/→/g,'->');
   const GR=[15,157,58],RD=[225,29,46],INK=[20,20,20],MU=[100,100,100],sg=v=>v>0?'+':v<0?'-':'';
@@ -889,6 +898,17 @@ function rapportGeneral(){
       else{doc.setFont('helvetica',o.k==='s'?'normal':'bold');doc.setFontSize(8.5);doc.setTextColor(...(o.k==='down'?GR:o.k==='up'?RD:MU));const ws=doc.splitTextToSize(o.t,w);doc.text(ws,x,yy+3.5);yy+=4.2*ws.length+0.6}
     });return yy};
   const pair=(els)=>{const bl=els.map(lines);ensure(48);const ys=bl.map((b,i)=>block(M+i*94,y,86,b));y=Math.max(...ys)+4};
+  // --- gains de l'année : les 3 cases de la colonne de gauche, en ligne
+  {const bx=[...$('sEco').children].map(d=>{const bs=d.querySelectorAll('b'),sm=d.querySelector('small'),sp=d.querySelector('span');return{lib:pf(sp?sp.textContent.trim():''),pct:bs.length>1?pf(bs[0].textContent.trim()):'',mw:bs.length?pf(bs[bs.length-1].textContent.trim()):'',sm:sm?pf(sm.textContent.trim()):''}});
+    if(bx.length){title('Gains de l’année '+year+' par rapport à '+(year-1),40);
+      const gap=4,w=(L-gap*(bx.length-1))/bx.length,h=36,tc=[INK,[230,184,0],[43,125,233]];ensure(h+4);
+      bx.forEach((o,i)=>{const x=M+i*(w+gap),k=o.pct.startsWith('-')?GR:o.pct.startsWith('+')?RD:INK;
+        doc.setFillColor(246,247,246);doc.setDrawColor(215);doc.roundedRect(x,y,w,h,2,2,'FD');doc.setFillColor(...tc[i]);doc.rect(x+0.3,y,w-0.6,1.4,'F');
+        doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...MU);doc.text(o.lib,x+w/2,y+8,{align:'center'});
+        if(o.pct){doc.setFontSize(18);doc.setTextColor(...k);doc.text(o.pct,x+w/2,y+19,{align:'center'});
+          doc.setFontSize(8.5);const ls=doc.splitTextToSize(o.mw,w-6);doc.text(ls,x+w/2,y+26,{align:'center'})}
+        else{doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...MU);doc.text(doc.splitTextToSize(o.sm||'Pas de comparaison',w-6),x+w/2,y+19,{align:'center'})}});
+      y+=h+4}}
   // --- économies depuis 2018 (lignes affichées sous le titre du graphique total)
   const eco=[...$('ecoRef').children].filter(d=>d.querySelector&&d.querySelector('.delta'));
   if(eco.length){title('Économies depuis '+REF,24);
@@ -901,10 +921,9 @@ function rapportGeneral(){
   title('Cumul de l’énergie depuis janvier (MWh)',L*420/900+12);pic(im.cumul,L*420/900);
   note('Au dernier mois relevé : écart cumulé par rapport à la même période de l’année précédente.');
   title('Énergie totale par mois : électricité + gaz (MWh)',L*380/900+4);pic(im.mois,L*380/900);
-  title('Énergie totale par année depuis 2018 : électricité + gaz (MWh)',L*380/900+16);pic(im.ans,L*380/900);
-  note('Gain de chaque année par rapport à l’année précédente (2019 est comparée à 2018) : vert = moins consommé, rouge = plus consommé. L’année en cours (*) n’est pas comptée dans le cumul.');
-  title('Électricité (MWh par mois)',L*400/900+4);pic(chartImg('e','#2b7de9','Électricité (MWh par mois)'),L*400/900);
-  title('Gaz (MWh par mois)',L*400/900+4);pic(chartImg('g','#e6b800','Gaz (MWh par mois)'),L*400/900);
+  {const w2=(L-6)/2,h2=w2*340/600;ensure(h2+8);y+=3;
+    doc.addImage(chartImg('e','#2b7de9','Électricité (MWh par mois)',600,340),'JPEG',M,y,w2,h2);
+    doc.addImage(chartImg('g','#e6b800','Gaz (MWh par mois)',600,340),'JPEG',M+w2+6,y,w2,h2);y+=h2+4}
   // --- projets : partie simple
   const table=(heads,wd,rows,vide)=>{
     if(!rows.length){note(vide);return}
@@ -919,7 +938,10 @@ function rapportGeneral(){
     if(g&&!g.none&&g.conv){const dm=-g.mwh;e={t:sg(dm)+fmt(Math.abs(dm),decs(Math.abs(dm)))+' MWh',c:dm<0?GR:dm>0?RD:INK,b:true};if(g.ne){const de=-g.eur;eu={t:sg(de)+fmt(Math.abs(de))+' EUR',c:de<0?GR:de>0?RD:INK,b:true}}}
     return [{t:p.nom,b:true},m==null?'-':m>=12?'Terminé':m+'/12 mois',p.termine?dfr(p.termine):'-',e,eu]}),'Aucun projet à contrôler.');
   if(ps.some(p=>statutOf(p)==='fini'))note('Écart : comparaison avec les mêmes mois un an plus tôt depuis la fin du projet. Le signe - indique une consommation plus faible (gain, vert), le signe + une consommation plus forte (perte, rouge).');
-  // --- objectif 2030 : dernière page du rapport
+  // --- énergie totale par année depuis 2018 : juste avant l'objectif 2030
+  title('Énergie totale par année depuis 2018 : électricité + gaz (MWh)',L*380/900+16);pic(im.ans,L*380/900);
+  note('Gain de chaque année par rapport à l’année précédente (2019 est comparée à 2018) : vert = moins consommé, rouge = plus consommé. L’année en cours (*) n’est pas comptée dans le cumul.');
+  // --- objectif 2030
   doc.addPage();y=20;
   {const B=chrBuild();chrS=B;const S=objStats(B);
     title('Objectif 2030',60);
@@ -943,6 +965,8 @@ function rapportGeneral(){
         note(S.rem>0?'Reste à économiser : '+fmt(S.rem)+' MWh/an, soit environ '+fmt(S.rem/S.yrs)+' MWh/an de moins chaque année d’ici fin 2030.':'Objectif atteint : la consommation sur 12 mois est déjà sous le niveau visé pour 2030.');
         const oi=withLight(()=>cfgImg(chrCfg(B),1100,600)),oh=L*600/1100;pic(oi,oh);
         note('Barres : consommation mensuelle (électricité + gaz). Courbe noire : total sur 12 mois glissants. Droite verte : trajectoire de '+REF+' à l’objectif 2030. Losanges et ronds de la frise : événements marquants et projets terminés.')}}}
+  // --- tout en bas : jauge DJU Unique des 12 mois de l'année
+  if(gimg){title('DJU : les 12 mois de '+year,L*146/760+22);pic(gimg,L*146/760);note('DJU Unique = DJU chaud - DJU froid : positif quand il fait froid (bleu), négatif quand il fait chaud (rouge).')}
   const np=doc.getNumberOfPages();for(let i=1;i<=np;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...MU);doc.text('Page '+i+'/'+np,W-M,290,{align:'right'})}
   doc.save('rapport-energie-'+year+'.pdf');
 }
@@ -1290,8 +1314,8 @@ function render(){
 }
 const num=v=>v===''?null:+v;
 
-function chartImg(k,col,title){
-  const cv=document.createElement('canvas');cv.width=900;cv.height=380;
+function chartImg(k,col,title,w,h){
+  const cv=document.createElement('canvas');cv.width=w||900;cv.height=h||380;
   const f=v=>v==null?null:v/1000;
   const ch=new Chart(cv,{type:'bar',data:{labels:MOIS,datasets:[
       {label:String(year-1),data:val(year-1,k).map(f),backgroundColor:'#b9bfc2'},
