@@ -1169,7 +1169,7 @@ function tileEnergy(el,icon,title,defUnit,key){if(!el)return;
     head=`<span class="tt">${icon} ${title}${unit?' '+esc(unit):''} · ${mn}</span>`;el.dataset.key=key||'';
   if(!key){el.innerHTML=head+'<span class="tv">–</span><span class="ts">Aucun compteur trouvé : cliquez pour en choisir un dans les relevés.</span>';return}
   if(!r||r.cur==null){el.innerHTML=head+'<span class="tv">–</span><span class="ts">Pas de valeur ce mois-ci pour « '+esc(keyName(key))+' ». Cliquez pour l’ouvrir, ✎ pour changer de compteur.</span>';return}
-  const dec=unit==='MWh'?1:0;let h=head+`<span class="tv">${fmt(r.cur,dec)}${unit?' '+esc(unit):''}</span>`;
+  const dec=0;let h=head+`<span class="tv">${fmt(r.cur,dec)}${unit?' '+esc(unit):''}</span>`;
   if(!r.ly)h+=`<span class="ts">${mn} ${y-1} : pas de données comparables</span>`;
   else{const d=r.cur-r.ly,q=d/r.ly*100,ok=d<=0;
     h+=`<span class="tg ${ok?'ok':'bad'}">${ok?'✔ En avance':'✖ En retard'} : ${d>0?'+':d<0?'-':''}${fmt(Math.abs(d),dec)}${unit?' '+esc(unit):''} (${q>0?'+':''}${fmt(q,1)} %)</span>`}
