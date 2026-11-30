@@ -1145,7 +1145,7 @@ function grids(){
 }
 const safe=(f,l)=>{try{f()}catch(e){console.error(l,e);if(window.__showErr)window.__showErr(l+' : '+(e&&e.message||e))}};
 
-/* Cases de la page 1 : un clic ouvre le compteur dans la page Relevés ; le crayon ✎ (ou un clic s'il n'y a pas de compteur) permet de choisir le compteur, enregistré pour tout le monde (document _tuiles) */
+/* Cases de la page 1 : un clic ouvre le compteur dans la page Relevés ; le compteur de chaque case est celui déjà enregistré (document _tuiles), il n'est plus modifiable depuis la page */
 let tuiles={};
 const keyOk=k=>k==='e'||k==='g'||(typeof k==='string'&&k.startsWith('c:')&&compteurs.some(c=>c.id===k.slice(2)))||(typeof k==='string'&&k.startsWith('a:')&&!!(autoMap[k.slice(2)]||autoNames[k.slice(2)]));
 const keyName=k=>k==='e'?'Électricité (compteur principal)':k==='g'?'Gaz (compteur principal)':k&&k.startsWith('c:')?((compteurs.find(c=>c.id===k.slice(2))||{}).nom||'compteur'):k&&k.startsWith('a:')?(autoNames[k.slice(2)]||k.slice(2)):'';
@@ -1167,8 +1167,8 @@ function tileCmp(key){if(!key)return null;
 function tileEnergy(el,icon,title,defUnit,key){if(!el)return;
   const now=new Date(),mn=MOISL[now.getMonth()].toLowerCase(),y=now.getFullYear(),r=tileCmp(key),unit=r?(r.unit||defUnit):defUnit,
     head=`<span class="tt">${icon} ${title}${unit?' '+esc(unit):''} · ${mn}</span>`;el.dataset.key=key||'';
-  if(!key){el.innerHTML=head+'<span class="tv">–</span><span class="ts">Aucun compteur trouvé : cliquez pour en choisir un dans les relevés.</span>';return}
-  if(!r||r.cur==null){el.innerHTML=head+'<span class="tv">–</span><span class="ts">Pas de valeur ce mois-ci pour « '+esc(keyName(key))+' ». Cliquez pour l’ouvrir, ✎ pour changer de compteur.</span>';return}
+  if(!key){el.innerHTML=head+'<span class="tv">–</span><span class="ts">Aucun compteur trouvé.</span>';return}
+  if(!r||r.cur==null){el.innerHTML=head+'<span class="tv">–</span><span class="ts">Pas de valeur ce mois-ci pour « '+esc(keyName(key))+' ». Cliquez pour l’ouvrir.</span>';return}
   const dec=0;let h=head+`<span class="tv">${fmt(r.cur,dec)}${unit?' '+esc(unit):''}</span>`;
   if(!r.ly)h+=`<span class="ts">${mn} ${y-1} : pas de données comparables</span>`;
   else{const d=r.cur-r.ly,q=d/r.ly*100,ok=d<=0;
@@ -1180,7 +1180,7 @@ function gazKey(){if(keyOk(tuiles.gaz))return tuiles.gaz;
   let cs=compteurs.filter(c=>c.energie==='m'||enOf(c.nom)==='m');const cu=cs.filter(cumIsCum);if(cu.length)cs=cu;return cs.length?'c:'+cs[0].id:null}
 function gazM3Tile(){tileEnergy($('tileGazM3'),'🔥','Gaz','m³',gazKey())}
 function elecTile(){tileEnergy($('tileElec'),'⚡','Électricité','',keyOk(tuiles.elec)?tuiles.elec:'e')}
-function tilesDecor(){document.querySelectorAll('#tiles .tile[data-t]').forEach(t=>{if(!t.querySelector('.tedit'))t.insertAdjacentHTML('beforeend','<button type="button" class="tedit edit-only" title="Choisir le compteur utilisé par cette case">✎</button>')})}
+function tilesDecor(){document.querySelectorAll('#tiles .tedit').forEach(b=>b.remove())}
 function tilesRefresh(){safe(djuMerge,'DJU');safe(gazM3Tile,'case gaz');safe(elecTile,'case électricité');safe(djuTile,'case DJU');safe(tilesDecor,'cases');safe(tilesDecor,'cases');safe(renderDju,'DJU')}
 function goCounter(key){if(!key)return;let en,sel;
   if(key==='e'){en='e';sel='#rowE'}else if(key==='g'){en='g';sel='#rowG'}
@@ -1189,17 +1189,8 @@ function goCounter(key){if(!key)return;let en,sel;
   cptTab=en;try{localStorage.setItem('cptTab',cptTab)}catch(e){}
   const go=()=>{$('autoQ').value='';cptTabs();cptFilter();const d=document.querySelector('#cptRows '+sel);if(!d)return;d.hidden=false;d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'});d.classList.add('flash');setTimeout(()=>d.classList.remove('flash'),2200)};
   if(location.hash==='#releves'||location.hash==='#compteurs')go();else{location.hash='#releves';setTimeout(go,150)}}
-function pickCounter(tk,label,done){
-  const cur=keyOk(tuiles[tk])?tuiles[tk]:'',L=derCounters().map(x=>({k:x.key.startsWith('s:')?'c:'+x.key.slice(2):x.key,nom:x.nom,g:x.g})),groups=[...new Set(L.map(x=>x.g))],box=document.createElement('div');
-  box.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:100;padding:12px';
-  box.innerHTML=`<div role="dialog" style="background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(440px,100%);max-height:90vh;display:flex;flex-direction:column;gap:10px"><b>${esc(label)}</b><select size="12" style="width:100%">${groups.map(g=>`<optgroup label="${esc(g)}">${L.filter(x=>x.g===g).map(x=>`<option value="${esc(x.k)}"${x.k===cur?' selected':''}>${esc(x.nom)}</option>`).join('')}</optgroup>`).join('')}</select><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-no>Annuler</button><button type="button" class="main" data-ok>Choisir</button></div></div>`;
-  const onKey=ev=>{if(ev.key==='Escape')close()},close=()=>{box.remove();document.removeEventListener('keydown',onKey)},sel=box.querySelector('select'),ok=()=>{if(!sel.value)return;tuiles[tk]=sel.value;setDoc(doc(db,'releves','_tuiles'),{[tk]:sel.value},{merge:true}).catch(refus);close();tilesRefresh();if(done)done()};
-  box.addEventListener('click',ev=>{if(ev.target===box||ev.target.closest('[data-no]'))close();else if(ev.target.closest('[data-ok]'))ok()});sel.addEventListener('dblclick',ok);
-  document.addEventListener('keydown',onKey);document.body.appendChild(box);sel.focus()}
-function editTile(tk){if(tk==='gaz')pickCounter('gaz','Compteur de la case Gaz');else if(tk==='elec')pickCounter('elec','Compteur de la case Électricité');
-  else pickCounter('djuChaud','Compteur DJU chaud (Chauffagiste)',()=>pickCounter('djuFroid','Compteur DJU froid (Climaticien)'))}
 $('tiles').addEventListener('click',ev=>{const t=ev.target.closest('.tile[data-t]');if(!t)return;
-  if(ev.target.closest('.tedit')||!t.dataset.key)editTile(t.dataset.t);else goCounter(t.dataset.key)});
+  if(t.dataset.key)goCounter(t.dataset.key)});
 $('tiles').addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.classList&&ev.target.classList.contains('tile')){ev.preventDefault();ev.target.click()}});
 /* Case « DJU du mois en cours » (page 1) : DJU chaud ou froid selon le mois, comparé au même mois de l'an dernier */
 function djuTile(){const el=$('tileDju');if(!el)return;
