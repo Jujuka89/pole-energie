@@ -250,7 +250,7 @@ body.out .hist{cursor:default}body.out .hist input{cursor:default}
     <h1>Dashboard Pôle Energie</h1>
     <p class="sub" id="todayStr" style="font-weight:600"></p>
   </div>
-  <div class="tools" style="align-items:end"><label>Année affichée <select id="year"></select></label><a class="btn main" href="#projets">Projets</a><a class="btn main" href="#dju">DJU</a><a class="btn main" href="#chronologie">Objectif 2030</a><a class="btn main" href="#derives">Synoptique</a><a class="btn main" href="#releves" id="btnRel" style="position:relative">Relevés<span id="badgeRel" class="bdg" hidden></span></a></div>
+  <div class="tools" style="align-items:end"><label>Année affichée <select id="year"></select></label><a class="btn main" href="#projets">Projets</a><a class="btn main" href="#test">Test</a><a class="btn main" href="#dju">DJU</a><a class="btn main" href="#chronologie">Objectif 2030</a><a class="btn main" href="#derives">Synoptique</a><a class="btn main" href="#releves" id="btnRel" style="position:relative">Relevés<span id="badgeRel" class="bdg" hidden></span></a></div>
 </header>
 <p id="status2" class="note" role="status"></p>
 <div class="dash">
@@ -320,6 +320,27 @@ body.out .hist{cursor:default}body.out .hist input{cursor:default}
   </div>
   <p class="note">Les relevés sont stockés dans Firebase (Firestore) et partagés en temps réel. Seules les personnes connectées peuvent les modifier.</p>
 </section>
+</div>
+<div id="vTest" hidden>
+<header>
+  <div>
+    <h1>Test</h1>
+    <p class="sub">Projet unique : analyse des consommations du bloc</p>
+  </div>
+  <a class="btn" href="#">← Tableau de bord</a>
+</header>
+<section style="margin-top:0">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end">
+    <label>Nom du projet <input type="text" id="tName" placeholder="Analyse des consommations du bloc"></label>
+    <label>🔥 Compteur de calories (chaud) <select id="tChaud"></select></label>
+    <label>❄️ Compteur de frigories (froid) <select id="tFroid"></select></label>
+    <label>⚡ Compteur électrique <select id="tElec"></select></label>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn main edit-only" id="tSave">Enregistrer le projet</button><span class="note" id="tMsg" style="margin:0"></span></div>
+</section>
+<section><div id="tKpi" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px"></div></section>
+<section><h2 id="tChartT">Consommations mensuelles (MWh)</h2><div class="box"><canvas id="cTest"></canvas></div></section>
+<section><h2>Détail par mois</h2><div class="scroll" id="tTable"></div></section>
 </div>
 <div id="vProj" hidden>
 <header>
@@ -539,16 +560,16 @@ const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.',
 const $=id=>document.getElementById(id);
 const mwh=v=>v==null?'–':(v/1000).toLocaleString('fr-FR',{maximumFractionDigits:0});
 const fmt=(n,d=0)=>n==null?'–':n.toLocaleString('fr-FR',{maximumFractionDigits:d});
-let data=[],year=new Date().getFullYear(),charts={},masques={},histo={},cptOrd=[];
+let testCfg={},data=[],year=new Date().getFullYear(),charts={},masques={},histo={},cptOrd=[];
 
 const status=t=>{$('status').textContent=t;$('status2').textContent=t};
 function listen(){
   if(unsub)unsub();
   unsub=onSnapshot(collection(db,'releves'),snap=>{
-    {const hd=snap.docs.find(d=>d.id==='_hist');histo=hd&&hd.data().h?hd.data().h:{}}{const oq=snap.docs.find(d=>d.id==='_ordre');cptOrd=oq&&Array.isArray(oq.data().l)?oq.data().l:[]}const pd=snap.docs.find(d=>d.id==='_prix');prices=pd?pd.data():{};const td=snap.docs.find(d=>d.id==='_totaux');totaux=td?td.data():{};djuB=djuDoc(snap,'dju');dju=djuB;djuCB=djuDoc(snap,'djuc');djuC=djuCB;djuLoaded=true;tuiles=(()=>{const d=snap.docs.find(x=>x.id==='_tuiles');return d?d.data():{}})();const ed=snap.docs.find(d=>d.id==='_evt');evts=ed&&ed.data().l?ed.data().l:{};const od=snap.docs.find(d=>d.id==='_objectif');objectif=od&&od.data().pct!=null?+od.data().pct:null;const ad=snap.docs.find(d=>d.id==='_actu');actu=ad&&ad.data().l?ad.data().l:{};{const dv=snap.docs.find(d=>d.id==='_derives'),o=dv?dv.data():{};derSync(o.ordre,o.deps);const sy=snap.docs.find(d=>d.id==='_syno');synSync(sy?sy.data():null)}autoMap={};autoNames={};autoMan={};autoCsv={};autoCancel={};snap.docs.filter(d=>d.id.startsWith('_idx_')).forEach(d=>{const ym=d.id.slice(5),o=d.data();Object.keys(o).forEach(f=>{if(f.startsWith('M_')){const q=f.slice(2).match(/^(.+)_(\d{2})$/);if(q&&o[f]===true)autoMan[q[1]+'|'+ym+'-'+q[2]]=1;return}if(f.startsWith('X_')){const q=f.slice(2).match(/^(.+)_(\d{2})$/);if(q&&o[f]===true)autoCancel[q[1]+'|'+ym+'-'+q[2]]=1;return}if(f.startsWith('C_')){const q=f.slice(2).match(/^(.+)_(\d{2})$/);if(q&&o[f]===true)autoCsv[q[1]+'|'+ym+'-'+q[2]]=1;return}if(f.startsWith('N_')){autoNames[f.slice(2)]=o[f];return}const mm=f.match(/^(.+)_(\d{2})$/);if(mm&&typeof o[f]==='number')(autoMap[mm[1]]||(autoMap[mm[1]]={}))[ym+'-'+mm[2]]=o[f]})});safe(gazSomme,'gaz = chaudières 1 + 2');safe(cumulSomme,'cumul de compteurs');safe(()=>{if(compteurs.some(cumIsCum))fillCpt()},'cumul : valeurs mensuelles');const au=snap.docs.find(d=>d.id==='_auto');autoLast=au&&au.data().last?au.data().last:null;safe(()=>autoActu(ad),'actualité import auto');safe(()=>{const k0=cptKey;buildCpt();if(cptKey!==k0){fillCpt();cptTabs()}},'années des compteurs');safe(renderAuto,'relevés automatiques');safe(renderDer,'dérives');const ar=snap.docs.find(d=>d.id==='_archives');archs=ar&&ar.data().l?ar.data().l:{};{const mq=snap.docs.find(d=>d.id==='_masques');masques=mq&&mq.data().h?mq.data().h:{}}
+    {const hd=snap.docs.find(d=>d.id==='_hist');histo=hd&&hd.data().h?hd.data().h:{}}{const oq=snap.docs.find(d=>d.id==='_ordre');cptOrd=oq&&Array.isArray(oq.data().l)?oq.data().l:[]}const pd=snap.docs.find(d=>d.id==='_prix');prices=pd?pd.data():{};const td=snap.docs.find(d=>d.id==='_totaux');totaux=td?td.data():{};djuB=djuDoc(snap,'dju');dju=djuB;djuCB=djuDoc(snap,'djuc');djuC=djuCB;djuLoaded=true;tuiles=(()=>{const d=snap.docs.find(x=>x.id==='_tuiles');return d?d.data():{}})();testCfg=(()=>{const d=snap.docs.find(x=>x.id==='_test');return d?d.data():{}})();const ed=snap.docs.find(d=>d.id==='_evt');evts=ed&&ed.data().l?ed.data().l:{};const od=snap.docs.find(d=>d.id==='_objectif');objectif=od&&od.data().pct!=null?+od.data().pct:null;const ad=snap.docs.find(d=>d.id==='_actu');actu=ad&&ad.data().l?ad.data().l:{};{const dv=snap.docs.find(d=>d.id==='_derives'),o=dv?dv.data():{};derSync(o.ordre,o.deps);const sy=snap.docs.find(d=>d.id==='_syno');synSync(sy?sy.data():null)}autoMap={};autoNames={};autoMan={};autoCsv={};autoCancel={};snap.docs.filter(d=>d.id.startsWith('_idx_')).forEach(d=>{const ym=d.id.slice(5),o=d.data();Object.keys(o).forEach(f=>{if(f.startsWith('M_')){const q=f.slice(2).match(/^(.+)_(\d{2})$/);if(q&&o[f]===true)autoMan[q[1]+'|'+ym+'-'+q[2]]=1;return}if(f.startsWith('X_')){const q=f.slice(2).match(/^(.+)_(\d{2})$/);if(q&&o[f]===true)autoCancel[q[1]+'|'+ym+'-'+q[2]]=1;return}if(f.startsWith('C_')){const q=f.slice(2).match(/^(.+)_(\d{2})$/);if(q&&o[f]===true)autoCsv[q[1]+'|'+ym+'-'+q[2]]=1;return}if(f.startsWith('N_')){autoNames[f.slice(2)]=o[f];return}const mm=f.match(/^(.+)_(\d{2})$/);if(mm&&typeof o[f]==='number')(autoMap[mm[1]]||(autoMap[mm[1]]={}))[ym+'-'+mm[2]]=o[f]})});safe(gazSomme,'gaz = chaudières 1 + 2');safe(cumulSomme,'cumul de compteurs');safe(()=>{if(compteurs.some(cumIsCum))fillCpt()},'cumul : valeurs mensuelles');const au=snap.docs.find(d=>d.id==='_auto');autoLast=au&&au.data().last?au.data().last:null;safe(()=>autoActu(ad),'actualité import auto');safe(()=>{const k0=cptKey;buildCpt();if(cptKey!==k0){fillCpt();cptTabs()}},'années des compteurs');safe(renderAuto,'relevés automatiques');safe(renderDer,'dérives');const ar=snap.docs.find(d=>d.id==='_archives');archs=ar&&ar.data().l?ar.data().l:{};{const mq=snap.docs.find(d=>d.id==='_masques');masques=mq&&mq.data().h?mq.data().h:{}}
     
     data=snap.docs.filter(d=>!d.id.startsWith('_')).map(d=>({m:d.id,...d.data()})).sort((a,b)=>a.m.localeCompare(b.m));
-    if(first&&data.length){year=Math.max(...data.map(d=>+d.m.slice(0,4)))}first=false;status('');render();safe(gazSync,'gaz mensuel');safe(renderDju,'DJU');safe(renderChr,'chronologie');
+    if(first&&data.length){year=Math.max(...data.map(d=>+d.m.slice(0,4)))}first=false;status('');render();safe(gazSync,'gaz mensuel');safe(renderDju,'DJU');safe(renderChr,'chronologie');safe(renderTest,'test');
   },()=>{data=[];render();status('Lecture impossible : connectez-vous ou vérifiez les règles Firestore.')});
 }
 const val=(y,k)=>Array.from({length:12},(_,i)=>{const r=data.find(d=>d.m===`${y}-${String(i+1).padStart(2,'0')}`);return r&&r[k]!=null?r[k]:null});
@@ -1666,7 +1687,7 @@ const openC=new Set(),initY=new Set();
 const ymKey=(y,m)=>y+'-'+String(m).padStart(2,'0');
 function listenCpt(){
   if(unsubC)unsubC();
-  unsubC=onSnapshot(collection(db,'compteurs'),snap=>{compteurs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.cree||0)-(b.cree||0));safe(cumulSomme,'cumul de compteurs');renderCpt();safe(cptAutoFill,'cumul : verrous');renderProj();safe(renderDer,'dérives')},
+  unsubC=onSnapshot(collection(db,'compteurs'),snap=>{compteurs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.cree||0)-(b.cree||0));safe(cumulSomme,'cumul de compteurs');renderCpt();safe(cptAutoFill,'cumul : verrous');renderProj();safe(renderTest,'test');safe(renderDer,'dérives')},
     ()=>{compteurs=[];$('cList').innerHTML='<p class="empty">Lecture impossible : vérifiez les règles Firestore (collection « compteurs »).</p>'});
 }
 function buildCpt(){
@@ -2742,7 +2763,43 @@ function synAdd(t,nom,x,y,c){const id=uid(),n={t,nom:nom||'',x:Math.round(x),y:M
     if(d.moved&&n){if(colMode())dropCol(d,ev,cancel);else{synKey='';synSave({[v]:{nodes:{[d.id]:{x:n.x,y:n.y}}}});renderSyno()}}else{synSel=d.id;renderSyno()}};
   nodes.addEventListener('pointerup',end);nodes.addEventListener('pointercancel',ev=>end(ev,true));
   window.addEventListener('resize',()=>{if(derTab!=='b')synDraw()})})();
-function route(){const h=location.hash;document.querySelector('main').classList.toggle('wide',h==='#derives');const r=h==='#releves'||h==='#compteurs',pj=h==='#projets',dj=h==='#dju',ch=h==='#chronologie',dv=h==='#derives';$('vDash').hidden=r||pj||dj||ch||dv;if(dv&&$('vDer').hidden)synOpen.clear();$('vDer').hidden=!dv;if(dv)renderDer();$('vChr').hidden=!ch;$('vDju').hidden=!dj;$('vRel').hidden=!r;$('vProj').hidden=!pj;document.querySelector('main').classList.toggle('wide',!(r||pj));window.scrollTo(0,0);Object.values(charts).forEach(c=>c.resize());rsz();Object.values(cptCharts).forEach(c=>c.resize())}
+
+/* ===== Test : projet unique d'analyse du bloc (calories, frigories, électricité) ===== */
+const T_COL={chaud:'#e8590c',froid:'#1c7ed6',elec:'#e6b800'};
+function testSeries(key){
+  if(!key)return null;
+  if(key==='e'||key==='g'){const mon={};data.forEach(d=>{if(d[key]!=null){let v=+d[key];const r=autoMonth(key,d.m);if(r&&r.v>0&&v>0&&Math.abs(v-r.v)<0.01&&Math.abs(v-r.v*AUTO_DIV)>=0.01)v=r.v*AUTO_DIV;mon[d.m]=v}});return{vals:withAuto(mon,key,AUTO_DIV),k:0.001,u:'MWh'}}
+  const c=compteurs.find(x=>x.id===key.slice(2));if(!c)return null;const mk=munit(c);return{vals:withAuto(c.valeurs||{},slug(c.nom||''),1),k:mk.k,u:mk.u}}
+function testOpts(sel,cur,re){
+  const opts=[['','— choisir —'],['e','Électricité générale (compteur principal)'],['g','Gaz (compteur principal)']].concat(compteurs.map(c=>['c:'+c.id,c.nom+(c.unite?' ('+c.unite+')':'')]));
+  if(!cur){const f=compteurs.find(c=>re.test(c.nom||''));if(f)cur='c:'+f.id;else if(sel.id==='tElec')cur='e'}
+  sel.innerHTML=opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');sel.value=opts.some(o=>o[0]===cur)?cur:''}
+function testFill(){
+  const act=document.activeElement;
+  if(act!==$('tName'))$('tName').value=testCfg.nom||'';
+  [['tChaud','chaud',/calor|chaud|chauff/i],['tFroid','froid',/frigor|froid|glac|clim/i],['tElec','elec',/[ée]lec/i]].forEach(([id,k,re])=>{const sel=$(id);if(act===sel)return;const cur=(sel.dataset.init&&sel.value)||testCfg[k];testOpts(sel,cur,re);sel.dataset.init='1'})}
+function renderTest(){
+  if($('vTest').hidden)return;
+  if(!$('tChaud').dataset.init||$('tChaud').options.length!==compteurs.length+3)testFill();
+  const ser={chaud:testSeries($('tChaud').value),froid:testSeries($('tFroid').value),elec:testSeries($('tElec').value)};
+  const mm=(k,i)=>{const s=ser[k];if(!s)return null;const v=s.vals[year+'-'+String(i+1).padStart(2,'0')];return v==null?null:v*s.k};
+  const rows=MOIS.map((m,i)=>({m,c:mm('chaud',i),f:mm('froid',i),e:mm('elec',i)}));
+  const tot=k=>{const a=rows.map(r=>r[k]).filter(v=>v!=null);return a.length?a.reduce((x,y)=>x+y,0):null};
+  const tc=tot('c'),tf=tot('f'),te=tot('e'),th=(tc==null&&tf==null)?null:(tc||0)+(tf||0),ratio=(th!=null&&te>0)?th/te:null;
+  const card=(t,v,col,u)=>`<div style="border:1px solid var(--line);border-left:4px solid ${col};border-radius:10px;padding:10px 12px;background:var(--card)"><div class="note" style="margin:0">${t}</div><div style="font-size:1.35rem;font-weight:700">${v==null?'–':fmt(v,u==='x'?2:0)+(u==='x'?'':' MWh')}</div></div>`;
+  $('tKpi').innerHTML=card('🔥 Calories '+year,tc,T_COL.chaud)+card('❄️ Frigories '+year,tf,T_COL.froid)+card('⚡ Électricité '+year,te,T_COL.elec)+card('Total thermique (chaud + froid)',th,'var(--mute)')+card('Thermique par MWh électrique',ratio,'var(--mute)','x');
+  const lab={chaud:'Calories (chaud)',froid:'Frigories (froid)',elec:'Électricité'},key={chaud:'c',froid:'f',elec:'e'};
+  const ds=['chaud','froid','elec'].map(k=>({label:lab[k],data:rows.map(r=>r[key[k]]),backgroundColor:T_COL[k]}));
+  const css=getComputedStyle(document.documentElement),txt=css.getPropertyValue('--mute').trim();
+  if(charts.cTest){charts.cTest.data.datasets=ds;charts.cTest.options.scales.x.ticks.color=txt;charts.cTest.update()}
+  else charts.cTest=new Chart($('cTest'),{type:'bar',data:{labels:MOIS,datasets:ds},options:{maintainAspectRatio:false,plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>`${c.dataset.label} : ${fmt(c.parsed.y,1)} MWh`}}},scales:{x:{ticks:{color:txt},grid:{display:false}},y:{beginAtZero:true,title:{display:true,text:'MWh',color:txt},ticks:{color:txt},grid:{display:false}}}}});
+  const f0=v=>v==null?'–':fmt(v,1);
+  $('tTable').innerHTML='<table><thead><tr><th>Mois</th><th>Calories (MWh)</th><th>Frigories (MWh)</th><th>Électricité (MWh)</th><th>Thermique / électrique</th></tr></thead><tbody>'+rows.map(r=>{const th2=(r.c==null&&r.f==null)?null:(r.c||0)+(r.f||0);return `<tr><td>${r.m}</td><td>${f0(r.c)}</td><td>${f0(r.f)}</td><td>${f0(r.e)}</td><td>${th2!=null&&r.e>0?fmt(th2/r.e,2):'–'}</td></tr>`}).join('')+`<tr><th>Total ${year}</th><th>${f0(tc)}</th><th>${f0(tf)}</th><th>${f0(te)}</th><th>${ratio!=null?fmt(ratio,2):'–'}</th></tr></tbody></table>`;
+  $('tChartT').textContent='Consommations mensuelles '+year+' (MWh)'}
+['tChaud','tFroid','tElec'].forEach(id=>$(id).addEventListener('change',()=>{$('tMsg').textContent='Choix non enregistré.';renderTest()}));
+$('tName').addEventListener('input',()=>{$('tMsg').textContent='Modifications non enregistrées.'});
+$('tSave').addEventListener('click',()=>{const o={nom:$('tName').value.trim(),chaud:$('tChaud').value,froid:$('tFroid').value,elec:$('tElec').value};testCfg={...testCfg,...o};setDoc(doc(db,'releves','_test'),o,{merge:true}).then(()=>{$('tMsg').textContent='Projet enregistré.'}).catch(refus)});
+function route(){const h=location.hash;document.querySelector('main').classList.toggle('wide',h==='#derives');const r=h==='#releves'||h==='#compteurs',pj=h==='#projets',te=h==='#test',dj=h==='#dju',ch=h==='#chronologie',dv=h==='#derives';$('vDash').hidden=r||pj||te||dj||ch||dv;$('vTest').hidden=!te;if(te)renderTest();if(dv&&$('vDer').hidden)synOpen.clear();$('vDer').hidden=!dv;if(dv)renderDer();$('vChr').hidden=!ch;$('vDju').hidden=!dj;$('vRel').hidden=!r;$('vProj').hidden=!pj;document.querySelector('main').classList.toggle('wide',!(r||pj||te));window.scrollTo(0,0);Object.values(charts).forEach(c=>c.resize());rsz();Object.values(cptCharts).forEach(c=>c.resize())}
 window.addEventListener('hashchange',route);
 safe(render,'démarrage');safe(route,'navigation');
 auth.languageCode='fr';
@@ -2772,7 +2829,7 @@ onAuthStateChanged(auth,async u=>{
   const bt=document.getElementById('boot');if(bt)bt.remove();
   document.body.classList.toggle('out',!u);user=u;
   document.querySelector('main').hidden=true;
-  if(!u){if(unsub)unsub();if(unsubP)unsubP();unsub=unsubP=null;if(unsubC)unsubC();unsubC=null;compteurs=[];cptKey='';data=[];projets=[];prices={};totaux={};dju={};djuC={};djuB={};djuCB={};tuiles={};evts={};actu={};archs={};objectif=null;first=true;popDone=false;$('popBox').innerHTML='';closeForm();$('gate').hidden=false;setGate('login');return}
+  if(!u){if(unsub)unsub();if(unsubP)unsubP();unsub=unsubP=null;if(unsubC)unsubC();unsubC=null;compteurs=[];testCfg={};cptKey='';data=[];projets=[];prices={};totaux={};dju={};djuC={};djuB={};djuCB={};tuiles={};evts={};actu={};archs={};objectif=null;first=true;popDone=false;$('popBox').innerHTML='';closeForm();$('gate').hidden=false;setGate('login');return}
   $('gate').hidden=true;
   let ok=false;try{const sn=await getDoc(doc(db,'utilisateurs',u.uid));ok=sn.exists()&&sn.data().mdpChange===true}catch(e){}
   if(user!==u)return;
