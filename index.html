@@ -1153,7 +1153,7 @@ const keyName=k=>k==='e'?'Électricité (compteur principal)':k==='g'?'Gaz (comp
 function tileCmp(key){if(!key)return null;
   const now=new Date(),ym=ymKey(now.getFullYear(),now.getMonth()+1),ymL=ymKey(now.getFullYear()-1,now.getMonth()+1);
   let id,dv=1,unit='',man;
-  if(key==='e'||key==='g'){id=key;dv=AUTO_DIV;unit='MWh';man=q=>{const x=data.find(r=>r.m===q);return x&&x[key]!=null?x[key]:null}}
+  if(key==='e'||key==='g'){id=key;dv=AUTO_DIV;unit='MWh';man=q=>{const x=data.find(r=>r.m===q);return x&&x[key]!=null?x[key]/AUTO_DIV:null}}
   else if(key.startsWith('c:')){const c=compteurs.find(x=>x.id===key.slice(2));if(!c)return null;id=slug(c.nom||'');unit=c.unite||'';man=q=>{const v=(c.valeurs||{})[q];return v!=null?v:null}}
   else if(key.startsWith('a:')){id=key.slice(2);man=()=>null}
   else return null;
