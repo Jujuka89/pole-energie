@@ -1111,6 +1111,9 @@ function draw(id,k,color){
   const css=getComputedStyle(document.documentElement),txt=css.getPropertyValue('--mute').trim(),grid=css.getPropertyValue('--line').trim();
   const ds=[{label:String(year-1),data:val(year-1,k).map(v=>v==null?null:v/1000),backgroundColor:css.getPropertyValue('--prev').trim()},
             {label:String(year),data:val(year,k).map(v=>v==null?null:v/1000),backgroundColor:css.getPropertyValue(color).trim()}];
+  /* mois en cours (pas fini) : barre plus claire avec contour en pointillés */
+  const now=new Date(),cm=year===now.getFullYear()?now.getMonth():-1,base=css.getPropertyValue(color).trim(),mm=/^#([0-9a-f]{6})$/i.exec(base),nn=mm?parseInt(mm[1],16):0,soft=mm?`rgba(${nn>>16},${nn>>8&255},${nn&255},.35)`:base;
+  ds[1].backgroundColor=MOIS.map((_,i)=>i===cm?soft:base);ds[1].borderColor=base;ds[1].borderWidth=MOIS.map((_,i)=>i===cm?2:0);ds[1].borderDash=[5,4];
   if(charts[id]){charts[id].data.datasets=ds;charts[id].options.scales.x.ticks.color=txt;charts[id].update();return}
   charts[id]=new Chart($(id),{type:'bar',data:{labels:MOIS,datasets:ds},plugins:[pctPlugin],options:{maintainAspectRatio:false,layout:{padding:{top:34}},
     plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>`${c.dataset.label} : ${fmt(c.parsed.y)} MWh`,afterLabel:c=>{if(c.datasetIndex!==1)return;const q=pct(c.parsed.y,c.chart.data.datasets[0].data[c.dataIndex]);return q==null?'':(q>0?'+':'')+fmt(q,1)+' % vs '+(year-1)}}}},
