@@ -2159,7 +2159,7 @@ function cptAutoFill(){compteurs.forEach(c=>{const id=slug(c.nom||''),ds=Object.
   fillDays(box,id,ym=>c.valeurs?c.valeurs[ym]:null)})}
 /* gaz et électricité principaux */
 function gridAutoFill(){try{['e','g'].forEach(id=>{const root=$(id==='e'?'gridsE':'gridsG');if(!root)return;const ds=Object.keys(autoMap[id]||{});
-  root.querySelectorAll('[data-c]').forEach(inp=>{const ym=inp.dataset.c.split('|')[0],lock=ds.some(d=>d.slice(0,7)===ym);inp.disabled=lock;inp.classList.toggle('lk',lock);inp.title=lock?LOCKT:''});
+  root.querySelectorAll('[data-c]').forEach(inp=>{const ym=inp.dataset.c.split('|')[0],lock=ds.some(d=>d.slice(0,7)===ym);inp.disabled=lock;inp.classList.toggle('lk',lock);inp.title=lock?LOCKT:'';if(lock){const r=autoMonth(id,ym);if(r&&r.v!=null)inp.value=Math.round(r.v*AUTO_DIV*1000)/1000}});
   fillAutoCells(root,id);
   root.querySelectorAll('[data-cm]').forEach(sp=>{const ym=sp.dataset.cm.split('|')[1],d=data.find(x=>x.m===ym);sp.textContent=d&&d[id]!=null&&!ds.some(x=>x.slice(0,7)===ym)?'total saisi':''});
   fillDays(root,id,ym=>{const d=data.find(x=>x.m===ym);return d?d[id]:null})})}catch(e){console.error(e)}}
