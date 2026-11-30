@@ -889,9 +889,6 @@ function rapportGeneral(){
       else{doc.setFont('helvetica',o.k==='s'?'normal':'bold');doc.setFontSize(8.5);doc.setTextColor(...(o.k==='down'?GR:o.k==='up'?RD:MU));const ws=doc.splitTextToSize(o.t,w);doc.text(ws,x,yy+3.5);yy+=4.2*ws.length+0.6}
     });return yy};
   const pair=(els)=>{const bl=els.map(lines);ensure(48);const ys=bl.map((b,i)=>block(M+i*94,y,86,b));y=Math.max(...ys)+4};
-  title('Chiffres clés '+year,50);
-  pair([...$('kpisTop').querySelectorAll('.split>div')]);
-  pair([...$('kpis').children]);
   // --- économies depuis 2018 (lignes affichées sous le titre du graphique total)
   const eco=[...$('ecoRef').children].filter(d=>d.querySelector&&d.querySelector('.delta'));
   if(eco.length){title('Économies depuis '+REF,24);
