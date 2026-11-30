@@ -1987,7 +1987,8 @@ const fE=v=>Math.abs(v)<1000?fmt(v,0)+' kWh':fmt(v/AUTO_DIV,Math.abs(v)<10000?1:
    La consommation « attendue » d'une période = ce modèle appliqué aux DJU réels de la période.
    L'écart est jugé par rapport à la dispersion habituelle du compteur (tolérance). */
 var meteoCache=new Map();
-const MT_MIN=6,MT_R2=.3;
+const MT_MIN=4,MT_R2=.3; /* MT_MIN : nb mini de périodes (mois ou semaines) pour une droite ; en dessous, simple ratio kWh/DJU */
+const mtD2=d=>MOIS[+d.slice(5,7)-1]+' '+d.slice(0,4);
 const mtLast=ym=>new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate();
 const mtEnd=ym=>ym+'-'+String(mtLast(ym)).padStart(2,'0');
 const mtCp=ch=>{const k='cp'+ch;if(!meteoCache.has(k))meteoCache.set(k,djuCpts().find(x=>x.chaud===ch)||null);return meteoCache.get(k)};
@@ -2009,12 +2010,19 @@ function mtDju(from,to,chaud){
 /* consommation de chaque mois COMPLET d'un compteur : {ym:{days,cons}} (unités du compteur) */
 function mtMonths(c){
   const ck='M|'+c.key;if(meteoCache.has(ck))return meteoCache.get(ck);
-  const out={},m=c.aid?autoMap[c.aid]:null,ds=m?Object.keys(m).sort():[];
+  let out={};const m=c.aid?autoMap[c.aid]:null,ds=m?Object.keys(m).sort():[];
   if(ds.length>=3){
     [...new Set(ds.map(d=>d.slice(0,7)))].forEach(ym=>{const nd=mtLast(ym),ms=ym+'-01',me=mtEnd(ym),
       cur=ds.filter(d=>d.slice(0,7)===ym).pop(),pv=ds.filter(d=>d<ms).pop();
       if(!pv||dDays(pv,dAdd(ms,-1))>3||dDays(cur,me)>3)return; /* mois incomplet : ignoré */
-      out[ym]={days:nd,cons:idxSum(m,pv,cur,c.aid)/dDays(pv,cur)*nd}})}
+      out[ym]={days:nd,cons:idxSum(m,pv,cur,c.aid)/dDays(pv,cur)*nd}});
+    /* peu de mois complets : on apprend quand même, sur des blocs de semaines (lundi→dimanche), dès le premier mois de relevés */
+    if(Object.keys(out).length<6){
+      const get=d=>{let b=null;for(const k of ds){if(k<=d)b=k;else break}return b&&dDays(b,d)<=2?b:null},blk={};
+      let s=dAdd(ds[0],1);while(new Date(s+'T12:00:00').getDay()!==1)s=dAdd(s,1);
+      for(;dAdd(s,6)<=ds[ds.length-1];s=dAdd(s,7)){const da=get(dAdd(s,-1)),db=get(dAdd(s,6));if(!da||!db||db<=da)continue;
+        blk['w'+s]={days:7,from:s,to:dAdd(s,6),cons:idxSum(m,da,db,c.aid)/dDays(da,db)*7}}
+      if(Object.keys(blk).length>Object.keys(out).length)out=blk}}
   else{const S=derSeries(c.key,c.aid).mon;Object.keys(S).forEach(ym=>{if(S[ym]!=null)out[ym]={days:mtLast(ym),cons:+S[ym]}})}
   meteoCache.set(ck,out);return out}
 /* somme de plusieurs compteurs (en kWh), sur les mois communs : pour un bâtiment ou un TGBT */
@@ -2022,30 +2030,35 @@ function mtMonthsK(list){
   const ck='K|'+list.map(c=>c.key).join(',');if(meteoCache.has(ck))return meteoCache.get(ck);
   let out=null;
   list.forEach(c=>{const f=derFac(c)||1,M=mtMonths(c),o={};
-    Object.keys(M).forEach(ym=>{if(out===null||out[ym])o[ym]={days:M[ym].days,cons:(out?out[ym].cons:0)+M[ym].cons*f}});out=o});
+    Object.keys(M).forEach(ym=>{if(out===null||out[ym])o[ym]={days:M[ym].days,from:M[ym].from,to:M[ym].to,cons:(out?out[ym].cons:0)+M[ym].cons*f}});out=o});
   out=out||{};meteoCache.set(ck,out);return out}
-/* apprentissage : moyenne simple, ou droite conso/jour = a + b × DJU/jour (chaud ou froid), meilleure des trois */
-function mtFit(M,excl,ck){
-  const kk='F|'+ck+'|'+[...excl].join(',');if(meteoCache.has(kk))return meteoCache.get(kk);
+/* apprentissage : droite conso/jour = a + b × DJU/jour (chaud ou froid) si assez de périodes, sinon simple ratio kWh/DJU, sinon moyenne.
+   ex = [from,to] : période évaluée, écartée de l'apprentissage. Marche dès 1 période ; « low » = estimation provisoire (< 6 périodes). */
+function mtFit(M,ex,ck){
+  const kk='F|'+ck+'|'+(ex?ex.join():'');if(meteoCache.has(kk))return meteoCache.get(kk);
   const pts=[];
-  Object.keys(M).sort().forEach(ym=>{if(excl.has(ym))return;const o=M[ym],e=mtEnd(ym),ch=mtDju(ym+'-01',e,true),fr=mtDju(ym+'-01',e,false);
-    if(ch==null&&fr==null)return;pts.push({ym,w:o.days,y:o.cons/o.days,e:o.cons,ch:ch==null?null:ch/o.days,fr:fr==null?null:fr/o.days,tch:ch,tfr:fr})});
-  let res=null;
-  if(pts.length>=MT_MIN){
-    const sum=(P,f)=>P.reduce((s,p)=>s+f(p),0),sw0=sum(pts,p=>p.w),my0=sum(pts,p=>p.w*p.y)/sw0;
-    const cand=[{x:null,a:my0,b:0,r2:0,P:pts}];
-    ['ch','fr'].forEach(x=>{const P=pts.filter(p=>p[x]!=null);if(P.length<MT_MIN)return;
+  Object.keys(M).sort().forEach(k=>{const o=M[k],fr0=o.from||k+'-01',to0=o.to||mtEnd(k);if(ex&&to0>=ex[0]&&fr0<=ex[1])return;
+    const ch=mtDju(fr0,to0,true),fr=mtDju(fr0,to0,false);
+    if(ch==null&&fr==null)return;pts.push({ym:k,from:fr0,to:to0,w:o.days,y:o.cons/o.days,e:o.cons,ch:ch==null?null:ch/o.days,fr:fr==null?null:fr/o.days,tch:ch,tfr:fr})});
+  let res=null;const n=pts.length;
+  if(n>=1){
+    const sum=(P,f)=>P.reduce((s,p)=>s+f(p),0),sw0=sum(pts,p=>p.w),my0=sum(pts,p=>p.w*p.y)/sw0,cand=[];
+    if(n>=MT_MIN)['ch','fr'].forEach(x=>{const P=pts.filter(p=>p[x]!=null);if(P.length<MT_MIN)return;
       const sw=sum(P,p=>p.w),mx=sum(P,p=>p.w*p[x])/sw,my=sum(P,p=>p.w*p.y)/sw,
         sxx=sum(P,p=>p.w*(p[x]-mx)**2),sxy=sum(P,p=>p.w*(p[x]-mx)*(p.y-my));
       if(sxx<1e-9)return;let b=sxy/sxx,a=my-b*mx;if(b<=0)return;
       if(a<0){b=sum(P,p=>p.w*p[x]*p.y)/sum(P,p=>p.w*p[x]*p[x]);a=0}
       const sse=sum(P,p=>p.w*(p.y-a-b*p[x])**2),sst=sum(P,p=>p.w*(p.y-my)**2)||1;
       cand.push({x,a,b,r2:1-sse/sst,P})});
-    const best=cand.slice(1).filter(c=>c.r2>=MT_R2).sort((p,q)=>q.r2-p.r2)[0]||cand[0],P=best.P,k=best.b?2:1,
-      pred=p=>Math.max(1e-9,best.a+best.b*(best.x?p[best.x]:0)),
-      sig=Math.sqrt(sum(P,p=>((p.y-pred(p))/pred(p))**2)/Math.max(1,P.length-k)),
+    let best=cand.filter(c=>c.r2>=MT_R2).sort((p,q)=>q.r2-p.r2)[0]||null;
+    if(!best&&n<MT_MIN){ /* très peu de recul : simple ratio kWh par DJU (estimation grossière) */
+      const xs=['ch','fr'].map(x=>{const P=pts.filter(p=>p[x]!=null);return{x,P,sx:sum(P,p=>p['t'+x]),se:sum(P,p=>p.e)}}).filter(o=>o.P.length&&o.sx>0).sort((p,q)=>q.sx-p.sx)[0];
+      if(xs)best={x:xs.x,a:0,b:xs.se/xs.sx,r2:null,P:xs.P}}
+    best=best||{x:null,a:my0,b:0,r2:0,P:pts};
+    const P=best.P,k=best.b?2:1,low=n<6,pred=p=>Math.max(1e-9,best.a+best.b*(best.x?p[best.x]:0)),
+      sig=Math.max(Math.sqrt(sum(P,p=>((p.y-pred(p))/pred(p))**2)/Math.max(1,P.length-k)),low?.15:0),
       sx=best.x?sum(P,p=>p['t'+best.x]):0,sy=sum(P,p=>p.e);
-    res={x:best.x,xv:best.x||(pts.some(p=>p.ch!=null)?'ch':'fr'),a:best.a,b:best.b,r2:best.r2,n:P.length,sig,pts:P,first:pts[0].ym,last:pts[pts.length-1].ym,ratio:(best.x&&sx>0)?sy/sx:null}}
+    res={x:best.x,xv:best.x||(pts.some(p=>p.ch!=null)?'ch':'fr'),a:best.a,b:best.b,r2:best.r2,n:P.length,sig,low,blk:pts[0].ym[0]==='w',pts:P,first:pts[0].from,last:pts[n-1].to,ratio:(best.x&&sx>0)?sy/sx:null}}
   meteoCache.set(kk,res);return res}
 /* consommation attendue sur [from,to] (excl : mois à écarter de l'apprentissage, ceux de la période évaluée) */
 function mtExpect(M,from,to,excl,ck){
@@ -2053,16 +2066,16 @@ function mtExpect(M,from,to,excl,ck){
   const f=mtFit(M,excl,ck);if(!f)return null;
   let dj=null;if(f.x){dj=mtDju(from,to,f.x==='ch');if(dj==null)return null}
   const exp=f.a*days+f.b*(dj||0);if(!(exp>0))return null;
-  const tol=Math.min(.6,Math.max(.08,1.5*f.sig*Math.sqrt(30/days)));
+  const tol=Math.min(.6,Math.max(f.low?.2:.08,1.5*f.sig*Math.sqrt(30/days)));
   return{exp,tol,f,days,dj,from,to}}
 function meteoPeriod(c,from,to){
   const ck='P|'+c.key+from+to;if(meteoCache.has(ck))return meteoCache.get(ck);
-  const r=mtExpect(mtMonths(c),from,to,mtMonthsIn(from,to),'c'+c.key);meteoCache.set(ck,r);return r}
+  const r=mtExpect(mtMonths(c),from,to,[from,to],'c'+c.key);meteoCache.set(ck,r);return r}
 function meteoYear(c,Y){
   const ck='Y|'+c.key+Y;if(meteoCache.has(ck))return meteoCache.get(ck);
   const S=derSeries(c.key,c.aid).mon,M={};Object.keys(S).forEach(ym=>{if(S[ym]!=null)M[ym]={days:mtLast(ym),cons:+S[ym]}});
   let exp=0,tq=0,n=0,ok=true;
-  Object.keys(M).filter(k=>k.startsWith(Y+'-')).forEach(ym=>{if(!ok)return;const e=mtExpect(M,ym+'-01',mtEnd(ym),new Set([ym]),'y'+c.key);if(!e){ok=false;return}exp+=e.exp;tq+=(e.tol*e.exp)**2;n++});
+  Object.keys(M).filter(k=>k.startsWith(Y+'-')).forEach(ym=>{if(!ok)return;const e=mtExpect(M,ym+'-01',mtEnd(ym),[ym+'-01',mtEnd(ym)],'y'+c.key);if(!e){ok=false;return}exp+=e.exp;tq+=(e.tol*e.exp)**2;n++});
   const r=ok&&n&&exp>0?{exp,tol:Math.max(.05,Math.sqrt(tq)/exp),n}:null;meteoCache.set(ck,r);return r}
 /* jugement d'un écart relatif (pct en fraction) par rapport à la tolérance du compteur */
 function mtVerdict(pct,tol){const a=Math.abs(pct);
@@ -2089,9 +2102,9 @@ function mtSumRender(){const el=$('mtSum');if(!el)return;
   const chip=r=>`<button type="button" class="chip" data-dw="${esc(r.c.key)}" data-t="${esc(r.c.nom)}" title="Ouvrir l’analyse détaillée">${r.v.ic} ${esc(r.c.nom)} <b style="color:${r.v.col}">${r.pct>0?'+':'−'}${fmt(Math.abs(r.pct)*100,0)} %</b> <small>(${r.d>0?'+':'−'}${fE(Math.abs(r.d))})</small></button>`;
   el.hidden=false;
   el.innerHTML=`<div>🌡️ <b>Analyse météo</b> — consommation réelle comparée à ce que chaque compteur consomme <i>d’habitude pour les DJU de la période</i> (apprentissage sur tout son historique depuis son premier relevé).</div>`+
-    (rows.length?`<div style="margin-top:4px">${rows.length} compteur${rows.length>1?'s':''} analysé${rows.length>1?'s':''} : <b style="color:${bad.length?'#b91c1c':'inherit'}">${bad.length} au-dessus de la normale</b> · ${low.length} en dessous · ${rows.length-bad.length-low.length} normaux${nno?` · ${nno} sans historique suffisant (≥ ${MT_MIN} mois complets + DJU)`:''}</div>`+
+    (rows.length?`<div style="margin-top:4px">${rows.length} compteur${rows.length>1?'s':''} analysé${rows.length>1?'s':''} : <b style="color:${bad.length?'#b91c1c':'inherit'}">${bad.length} au-dessus de la normale</b> · ${low.length} en dessous · ${rows.length-bad.length-low.length} normaux${nno?` · ${nno} sans historique suffisant (relevés ou DJU manquants)`:''}</div>`+
       (bad.length?`<div class="chips">${bad.slice(0,10).map(chip).join('')}</div>`:'<div style="margin-top:4px;color:#15803d">✅ Rien d’anormal pour la météo de la période.</div>'):
-      `<div style="margin-top:4px">Aucun compteur analysable pour cette période : il faut ≥ ${MT_MIN} mois complets de relevés et les DJU correspondants.</div>`)+
+      `<div style="margin-top:4px">Aucun compteur analysable pour cette période : il faut des relevés d’index et les DJU correspondants.</div>`)+
     `<div class="note" style="margin:6px 0 0">Cliquez sur un compteur ou sur 📊 pour le détail (graphiques, talon, sensibilité à la météo).</div>`}
 /* fenêtre d'analyse détaillée */
 let mtCh1=null,mtCh2=null;
@@ -2108,30 +2121,31 @@ function mtOpen(keys,title){
   mtClose();
   const M=mtMonthsK(list),ck='K'+list.map(c=>c.key).join(','),rg=list.map(mtRangeNow).find(Boolean)||null;
   let cur=0,okc=0;list.forEach(c=>{const m=derMeasure(c);if(m){cur+=m.cur*(derFac(c)||1);okc++}});
-  const E=rg&&okc?mtExpect(M,rg[0],rg[1],mtMonthsIn(rg[0],rg[1]),ck):null,f=E?E.f:mtFit(M,new Set(),ck);
+  const E=rg&&okc?mtExpect(M,rg[0],rg[1],[rg[0],rg[1]],ck):null,f=E?E.f:mtFit(M,null,ck);
   const nM=Object.keys(M).length,css=getComputedStyle(document.documentElement),txt=css.getPropertyValue('--mute').trim(),ink=css.getPropertyValue('--ink').trim(),grid=css.getPropertyValue('--line').trim();
   const nm=(list.length>1?' <small style="font-weight:400;color:var(--mute)">('+list.length+' compteurs cumulés)</small>':'');
   let h=`<h2>🌡️ ${esc(title||list[0].nom)}${nm}</h2>`;
-  if(!f){h+=`<p class="note">Historique insuffisant pour estimer la consommation « normale » : il faut au moins ${MT_MIN} mois complets de relevés avec les DJU correspondants (${nM} mois complet${nM>1?'s':''} trouvé${nM>1?'s':''} pour l’instant).</p>`;$('mtBody').innerHTML=h;ov.hidden=false;return}
-  const sg=v=>(v>0?'+':v<0?'−':'')+fmt(Math.abs(v),0),dn=f.x==='fr'?'DJU froid':'DJU chaud',MO=ym=>MOIS[+ym.slice(5)-1]+' '+ym.slice(0,4);
+  if(!f){h+=`<p class="note">Historique insuffisant pour estimer la consommation « normale » : il faut au moins quelques jours de relevés (index) ET les DJU correspondants. Rien d’exploitable pour l’instant : relevés ou DJU manquants sur les dates déjà relevées.</p>`;$('mtBody').innerHTML=h;ov.hidden=false;return}
+  const sg=v=>(v>0?'+':v<0?'−':'')+fmt(Math.abs(v),0),dn=f.x==='fr'?'DJU froid':'DJU chaud',MO=mtD2,un=f.blk?'semaine':'mois',unp=f.blk?'semaines':'mois';
   if(E&&okc){const pct=(cur-E.exp)/E.exp,v=mtVerdict(pct,E.tol);
     h+=`<div class="mtvd" style="border-left-color:${v.col}"><b>${v.ic} ${v.tx}</b> — ${fE(cur)} consommés contre ${fE(E.exp)} attendus pour cette météo, soit <b style="color:${v.col}">${sg(pct*100)} %</b> (tolérance ±${Math.round(E.tol*100)} %).</div>`;
     h+=`<div class="mtk"><div><small>Période analysée</small><b style="font-size:.95rem">${esc(dfr(rg[0]))} → ${esc(dfr(rg[1]))}</b><small>${E.days} jour${E.days>1?'s':''}</small></div><div><small>Réel</small><b>${fE(cur)}</b><small>${fE(cur/E.days)}/jour</small></div><div><small>Attendu (météo)</small><b>${fE(E.exp)}</b><small>± ${Math.round(E.tol*100)} %</small></div><div><small>Écart</small><b style="color:${v.col}">${cur>=E.exp?'+':'−'}${fE(Math.abs(cur-E.exp))}</b><small>${sg(pct*100)} %</small></div>${f.x?`<div><small>${dn} de la période</small><b>${fmt(E.dj,0)}</b><small>${fmt(E.dj/E.days,1)}/jour</small></div><div><small>kWh par DJU</small><b>${E.dj>0?fmt(cur/E.dj,1):'–'}</b><small>moyenne historique : ${f.ratio!=null?fmt(f.ratio,1):'–'}</small></div>`:''}</div>`}
   else h+=`<p class="note">Aucune période exploitable avec la sélection actuelle (relevés ou DJU manquants) : choisissez une autre période en haut de page. Le modèle appris est tout de même affiché ci-dessous.</p>`;
-  h+=f.x?`<p class="note" style="margin:6px 0">Modèle appris sur <b>${f.n} mois</b> (de ${MO(f.first)} à ${MO(f.last)}), hors période analysée : consommation/jour ≈ <b>${fE(f.a)}</b> <small>(talon, indépendant de la météo)</small> + <b>${fmt(f.b,1)} kWh</b> × ${dn}/jour. Fiabilité (R²) : <b>${fmt(f.r2,2)}</b> — ${f.r2>=.7?'très sensible à la météo':f.r2>=.5?'assez sensible à la météo':'peu sensible à la météo'}.</p>`
-    :`<p class="note" style="margin:6px 0">Ce compteur ne varie pas de façon nette avec la météo (R² &lt; ${MT_R2}) : il est comparé à sa <b>moyenne historique de ${fE(f.a)}/jour</b> (${f.n} mois, de ${MO(f.first)} à ${MO(f.last)}).</p>`;
-  h+=`<div class="mtg"><div><h3>Mois par mois : réel et attendu</h3><div style="position:relative;height:250px"><canvas id="mtC1"></canvas></div></div><div><h3>Conso par jour selon la météo</h3><div style="position:relative;height:250px"><canvas id="mtC2"></canvas></div></div></div>`;
-  h+=`<p class="note">Barres : rouge/orange = mois au-dessus de l’attendu (hors tolérance), vert = en dessous, bleu = normal. Chaque mois est comparé à un modèle appris sans lui. Plus la période est courte (hier, semaine), plus la tolérance est large : la météo n’explique qu’en moyenne.</p>`;
+  if(f.low)h+=`<p class="note" style="margin:6px 0;color:#b45309">⚠️ Estimation provisoire : seulement ${f.n} ${f.n>1?unp:un} d’historique${f.blk?' (calcul par semaines, faute de mois complets)':''}. Le calcul est fait quand même, avec une tolérance élargie ; il s’affinera tout seul au fil des relevés.</p>`;
+  h+=f.r2==null?`<p class="note" style="margin:6px 0">Très peu de recul : estimation grossière à partir du ratio moyen de <b>${fmt(f.b,1)} kWh par ${dn}</b> (${f.n} ${f.n>1?unp:un}).</p>`:f.x?`<p class="note" style="margin:6px 0">Modèle appris sur <b>${f.n} ${f.n>1?unp:un}</b> (du ${esc(dfr(f.first))} au ${esc(dfr(f.last))}), hors période analysée : consommation/jour ≈ <b>${fE(f.a)}</b> <small>(talon, indépendant de la météo)</small> + <b>${fmt(f.b,1)} kWh</b> × ${dn}/jour. Fiabilité (R²) : <b>${fmt(f.r2,2)}</b> — ${f.r2>=.7?'très sensible à la météo':f.r2>=.5?'assez sensible à la météo':'peu sensible à la météo'}.</p>`
+    :`<p class="note" style="margin:6px 0">Ce compteur ne varie pas de façon nette avec la météo (R² &lt; ${MT_R2}) : il est comparé à sa <b>moyenne historique de ${fE(f.a)}/jour</b> (${f.n} ${f.n>1?unp:un}, du ${esc(dfr(f.first))} au ${esc(dfr(f.last))}).</p>`;
+  h+=`<div class="mtg"><div><h3>${f.blk?'Semaine par semaine':'Mois par mois'} : réel et attendu</h3><div style="position:relative;height:250px"><canvas id="mtC1"></canvas></div></div><div><h3>Conso par jour selon la météo</h3><div style="position:relative;height:250px"><canvas id="mtC2"></canvas></div></div></div>`;
+  h+=`<p class="note">Barres : rouge/orange = au-dessus de l’attendu (hors tolérance), vert = en dessous, bleu = normal. Chaque ${un} est comparé à un modèle appris sans lui. Plus la période est courte (hier, semaine), plus la tolérance est large : la météo n’explique qu’en moyenne.</p>`;
   $('mtBody').innerHTML=h;ov.hidden=false;
-  const ms=Object.keys(M).sort().slice(-36),rows=ms.map(ym=>{const e=mtExpect(M,ym+'-01',mtEnd(ym),new Set([ym]),ck);return{ym,cons:M[ym].cons,exp:e?e.exp:null,tol:e?e.tol:null}});
+  const ms=Object.keys(M).sort().slice(-36),rows=ms.map(ym=>{const o=M[ym],a=o.from||ym+'-01',z=o.to||mtEnd(ym),e=mtExpect(M,a,z,[a,z],ck);return{ym,lab:f.blk?dfr(a):MO(ym),cons:o.cons,exp:e?e.exp:null,tol:e?e.tol:null}});
   const U=Math.max(...rows.map(r=>r.cons))>=10000?1000:1,ul=U===1000?'MWh':'kWh',col=r=>{if(r.exp==null)return '#94a3b8';const v=mtVerdict((r.cons-r.exp)/r.exp,r.tol);return v.lv>=2?'#e11d2e':v.lv===1?'#f59e0b':v.lv<0?'#0f9d3a':'#2b7de9'};
-  mtCh1=new Chart($('mtC1'),{data:{labels:rows.map(r=>MO(r.ym)),datasets:[{type:'bar',label:'Réel',data:rows.map(r=>r.cons/U),backgroundColor:rows.map(col),order:2},{type:'line',label:'Attendu (météo)',data:rows.map(r=>r.exp==null?null:r.exp/U),borderColor:ink,backgroundColor:ink,borderWidth:2,pointRadius:2,tension:.2,spanGaps:true,order:1}]},
+  mtCh1=new Chart($('mtC1'),{data:{labels:rows.map(r=>r.lab),datasets:[{type:'bar',label:'Réel',data:rows.map(r=>r.cons/U),backgroundColor:rows.map(col),order:2},{type:'line',label:'Attendu (météo)',data:rows.map(r=>r.exp==null?null:r.exp/U),borderColor:ink,backgroundColor:ink,borderWidth:2,pointRadius:2,tension:.2,spanGaps:true,order:1}]},
     options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>` ${c.dataset.label} : ${fmt(c.parsed.y,1)} ${ul}`,afterBody:it=>{const r=rows[it[0].dataIndex];return r.exp==null?'':'Écart : '+sg((r.cons-r.exp)/r.exp*100)+' %'}}}},scales:{x:{ticks:{color:txt,maxRotation:60,autoSkip:true},grid:{display:false}},y:{beginAtZero:true,title:{display:true,text:ul,color:txt},ticks:{color:txt},grid:{color:grid}}}}});
   const xv=f.xv,P=f.pts.filter(p=>p[xv]!=null),xmax=Math.max(1,...P.map(p=>p[xv]),E&&E.dj!=null&&f.x?E.dj/E.days:0)*1.1,cx=E&&f.x&&E.dj!=null?E.dj/E.days:null;
   const ds=[{type:'scatter',label:'Mois passés',data:P.map(p=>({x:p[xv],y:p.y,ym:p.ym})),backgroundColor:'#2b7de9',pointRadius:4},
     {type:'line',label:'Modèle (attendu)',data:[{x:0,y:f.a},{x:xmax,y:f.a+f.b*xmax}],borderColor:ink,backgroundColor:ink,borderWidth:2,pointRadius:0}];
   if(E&&okc)ds.push({type:'scatter',label:'Période analysée',data:[{x:cx!=null?cx:0,y:cur/E.days}],backgroundColor:'#e11d2e',pointRadius:8,pointStyle:'rectRot'});
-  mtCh2=new Chart($('mtC2'),{data:{datasets:ds},options:{maintainAspectRatio:false,plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>c.raw&&c.raw.ym?` ${MO(c.raw.ym)} : ${fmt(c.parsed.y,0)} kWh/j pour ${fmt(c.parsed.x,1)} DJU/j`:` ${c.dataset.label} : ${fmt(c.parsed.y,0)} kWh/j`}}},scales:{x:{type:'linear',min:0,title:{display:true,text:(xv==='fr'?'DJU froid':'DJU chaud')+' par jour',color:txt},ticks:{color:txt},grid:{color:grid}},y:{beginAtZero:true,title:{display:true,text:'kWh par jour',color:txt},ticks:{color:txt},grid:{color:grid}}}}})}
+  mtCh2=new Chart($('mtC2'),{data:{datasets:ds},options:{maintainAspectRatio:false,plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>c.raw&&c.raw.ym?` ${f.blk?dfr(c.raw.ym.slice(1)):MO(c.raw.ym)} : ${fmt(c.parsed.y,0)} kWh/j pour ${fmt(c.parsed.x,1)} DJU/j`:` ${c.dataset.label} : ${fmt(c.parsed.y,0)} kWh/j`}}},scales:{x:{type:'linear',min:0,title:{display:true,text:(xv==='fr'?'DJU froid':'DJU chaud')+' par jour',color:txt},ticks:{color:txt},grid:{color:grid}},y:{beginAtZero:true,title:{display:true,text:'kWh par jour',color:txt},ticks:{color:txt},grid:{color:grid}}}}})}
 document.addEventListener('pointerdown',ev=>{if(ev.target.closest&&ev.target.closest('.dwb'))ev.stopPropagation()},true);
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-dw],[data-dwb],[data-dws]');if(!b)return;ev.stopPropagation();ev.preventDefault();
   if(b.dataset.dw)return mtOpen([b.dataset.dw],b.dataset.t||'');
