@@ -1624,7 +1624,7 @@ function sideEco(){
         cur=null;if(py!=null){const b=val(py,k);let same=0,rest=0;a.forEach((v,i)=>{if(v!=null)same+=b[i];else rest+=b[i]});if(same>0)cur=act+act/same*rest}
         if(cur==null)cur=act/n*12}
       return{base,cur}};
-    $('sRef').innerHTML=ecoBoxes(REF,'Année '+year+' vs '+REF,fn,true)+(prov?'<p class="note" style="margin:0">Année '+year+' en cours : estimation de la consommation sur 12 mois (saisonnalité d’une année complète, sinon moyenne mensuelle) comparée à l’année complète '+REF+'.</p>':'')}
+    $('sRef').innerHTML=ecoBoxes(REF,'Année '+year+' vs '+REF,fn,true)}
 }
 let editP=null;
 const pData=()=>({nom:$('pn').value.trim(),resp:$('pr').value.trim(),desc:$('pdesc').value.trim(),duree:$('pdur').value===''?null:{n:+$('pdur').value,u:$('pdu').value},cout:num($('pcout').value),gain:num($('pgain').value),confort:num($('pconf').value),ext:$('pext').checked});
