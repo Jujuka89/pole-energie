@@ -930,7 +930,10 @@ async function rapportGeneral(){
   title('Énergie totale par mois : électricité + gaz (MWh)',L*380/900+4);pic(im.mois,L*380/900);
   {const w2=(L-6)/2,h2=w2*340/600;ensure(h2+8);y+=3;
     doc.addImage(chartImg('e','#2b7de9','Électricité (MWh par mois)',600,340),'JPEG',M,y,w2,h2);
-    doc.addImage(chartImg('g','#e6b800','Gaz (MWh par mois)',600,340),'JPEG',M+w2+6,y,w2,h2);y+=h2+12}
+    doc.addImage(chartImg('g','#e6b800','Gaz (MWh par mois)',600,340),'JPEG',M+w2+6,y,w2,h2);y+=h2+4}
+  // --- jauge DJU Unique des 12 mois de l'année, juste sous les graphiques électricité et gaz
+  if(gimg){title('DJU : les 12 mois de '+year,L*146/760+22);pic(gimg,L*146/760);note('DJU Unique = DJU chaud - DJU froid : positif quand il fait froid (bleu), négatif quand il fait chaud (rouge).')}
+  y+=8;
   // --- projets : partie simple
   const table=(heads,wd,rows,vide)=>{
     if(!rows.length){note(vide);return}
@@ -977,8 +980,6 @@ async function rapportGeneral(){
         note(S.rem>0?'Reste à économiser : '+fmt(S.rem)+' MWh/an, soit environ '+fmt(S.rem/S.yrs)+' MWh/an de moins chaque année d’ici fin 2030.':'Objectif atteint : la consommation sur 12 mois est déjà sous le niveau visé pour 2030.');
         const oi=withLight(()=>cfgImg(chrCfg(B),1100,450)),oh=L*450/1100;pic(oi,oh);
         note('Barres : consommation mensuelle (électricité + gaz). Courbe noire : total sur 12 mois glissants. Droite verte : trajectoire de '+REF+' à l’objectif 2030. Losanges et ronds de la frise : événements marquants et projets terminés.')}}}
-  // --- tout en bas : jauge DJU Unique des 12 mois de l'année
-  if(gimg){title('DJU : les 12 mois de '+year,L*146/760+22);pic(gimg,L*146/760);note('DJU Unique = DJU chaud - DJU froid : positif quand il fait froid (bleu), négatif quand il fait chaud (rouge).')}
   const np=doc.getNumberOfPages();for(let i=1;i<=np;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...MU);doc.text('Page '+i+'/'+np,W-M,290,{align:'right'})}
   doc.save('rapport-energie-'+year+'-'+new Date().toLocaleDateString('fr-FR',{month:'long'}).normalize('NFD').replace(/[\u0300-\u036f]/g,'')+'.pdf');
 }
