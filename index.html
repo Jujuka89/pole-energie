@@ -1686,7 +1686,7 @@ function ecoBoxes(ref,tag,fn,onlyT){
   ['g','e'].forEach(k=>{
     let s1=0,s0=0,n=0;
     if(fn){const r=fn(k);if(r){s0=r.base;s1=r.cur;n=1}}
-    else{const a=val(year,k),b=val(ref,k);a.forEach((v,i)=>{if(v!=null&&b[i]!=null){s1+=v;s0+=b[i];n++}})}
+    else{/* mois en cours comparé au jour le jour (mêmes jours l'an dernier), les autres mois en entier */const [a,b]=ref===year-1?adjE(k):[val(year,k),val(ref,k)];a.forEach((v,i)=>{if(v!=null&&b[i]!=null){s1+=v;s0+=b[i];n++}})}
     if(!(n&&s0)){res[k]=null;return}
     const sav=(s0-s1)/1000,pr=priceOf(year,k,null);
     res[k]={sav,q:(s0-s1)/s0*100,eur:pr!=null?sav*pr:null};
