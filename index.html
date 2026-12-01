@@ -605,30 +605,30 @@ function yearCmp(y){let s1=0,s0=0,ok=false;
 const sp=(y,k)=>annualOnly(y,k)?Array(12).fill(totaux[y][k]/12):val(y,k);
 const spc=(y,k)=>{if(!annualOnly(y,k))return costArr(y,k);const p=priceOf(y,k,null);return Array(12).fill(p!=null?totaux[y][k]/1000*p/12:null)};
 function delta(k){
-  const a=val(year,k),b=val(year-1,k);let s1=0,s0=0;
+  const [a,b]=adjE(k);let s1=0,s0=0;
   a.forEach((v,i)=>{if(v!=null&&b[i]!=null){s1+=v;s0+=b[i]}});
   if(!s0)return '<span class="delta" style="color:var(--mute)">Pas de comparaison avec '+(year-1)+'</span>';
   const p=(s1-s0)/s0*100;
-  return `<span class="delta ${p>0?'up':p<0?'down':'flat'}">${p>0?'▲ +':p<0?'▼ ':''}${fmt(p,1)} % vs ${year-1} (mêmes mois)</span>`;
+  return `<span class="delta ${p>0?'up':p<0?'down':'flat'}">${p>0?'▲ +':p<0?'▼ ':''}${fmt(p,1)} % vs ${year-1} (mêmes mois${dayAdj(k)?', mois en cours au jour le jour':''})</span>`;
 }
 const prix=(cons,cost)=>{let k=0,c=0;cons.forEach((v,i)=>{if(v!=null&&cost[i]!=null){k+=v;c+=cost[i]}});return k?c/(k/1000):null};
 const tc=(x,y)=>x.map((v,i)=>v==null&&y[i]==null?null:(v||0)+(y[i]||0));
 const cmp=(a,b)=>{let s1=0,s0=0;a.forEach((v,i)=>{if(v!=null&&b[i]!=null){s1+=v;s0+=b[i]}});return s0?{d:s1-s0,q:(s1-s0)/s0*100}:null};
 const ks=k=>k==='t'?['e','g']:[k];
 const manque=k=>ks(k).some(x=>count(val(year,x))&&count(val(year-1,x)));
-const dMwh=k=>{let t=0,ok=false;ks(k).forEach(x=>{const r=cmp(val(year,x),val(year-1,x));if(r){t+=r.d;ok=true}});return ok?t/1000:null};
+const dMwh=k=>{let t=0,ok=false;ks(k).forEach(x=>{const r=cmp(...adjE(x));if(r){t+=r.d;ok=true}});return ok?t/1000:null};
 const hint=()=>`<br><span class="delta flat">Coût vs ${year-1} : prix manquant</span>`;
-const pillCost=({d,q},k)=>{const m=k==='t'?null:dMwh(k);return `<span class="delta ${d>0?'up':d<0?'down':'flat'}">Coût ${d>0?'▲ +':d<0?'▼ ':''}${fmt(d)} € (${d>0?'+':''}${fmt(q,1)} %)${m==null?'':` · ${m>0?'+':''}${fmt(m)} MWh`} vs ${year-1}</span>`};
+const pillCost=({d,q},k)=>{const m=k==='t'?null:dMwh(k);return `<span class="delta ${d>0?'up':d<0?'down':'flat'}">Coût ${d>0?'▲ +':d<0?'▼ ':''}${fmt(d)} € (${d>0?'+':''}${fmt(q,1)} %)${m==null?'':` · ${m>0?'+':''}${fmt(m)} MWh`} vs ${year-1}${ks(k).some(x=>dayAdj(x))?' (mois en cours au jour le jour)':''}</span>`};
 function deltaCost(a,b,k){if(isAnn())return '';const r=cmp(a,b);return r?'<br>'+pillCost(r,k):manque(k)?hint():''}
 const dc=(a,b,k)=>{if(isAnn())return '';const r=cmp(a,b);return r?pillCost(r,k):delta(k)+(manque(k)?hint():'')};
 const deltaE=(a,b)=>{const r=isAnn()?yearCmp(year):cmp(a,b);if(!r)return `<br><span class="delta flat">Pas de comparaison avec ${year-1}</span>`;const {d,q}=r;
-  return `<br><span class="delta ${d>0?'up':d<0?'down':'flat'}">${d>0?'▲ +':d<0?'▼ ':''}${fmt(d/1000)} MWh (${d>0?'+':''}${fmt(q,1)} %) vs ${year-1} (mêmes mois)</span>`};
+  return `<br><span class="delta ${d>0?'up':d<0?'down':'flat'}">${d>0?'▲ +':d<0?'▼ ':''}${fmt(d/1000)} MWh (${d>0?'+':''}${fmt(q,1)} %) vs ${year-1} (mêmes mois${dayAdj('e')||dayAdj('g')?', mois en cours au jour le jour':''})</span>`};
 function kpis(){
   const e=sp(year,'e'),g=sp(year,'g'),ce=spc(year,'e'),cg=spc(year,'g'),pe=prix(e,ce),pg=prix(g,cg),
-  c=ce.map((v,i)=>v==null&&cg[i]==null?null:(v||0)+(cg[i]||0)),tot=sum(e)+sum(g),ce1=spc(year-1,'e'),cg1=spc(year-1,'g'),c1=tc(ce1,cg1);
+  c=ce.map((v,i)=>v==null&&cg[i]==null?null:(v||0)+(cg[i]||0)),tot=sum(e)+sum(g),ce1=adjCost('e',ce,spc(year-1,'e')),cg1=adjCost('g',cg,spc(year-1,'g')),c1=tc(ce1,cg1);
   $('kpisTop').innerHTML=`
   <div class="kpi c top"><div class="split">
-    <div><span>Énergie totale ${year}</span><b>${mwh(tot)} MWh</b><span>Électricité ${fmt(tot?sum(e)/tot*100:null)} % · gaz ${fmt(tot?sum(g)/tot*100:null)} %</span>${deltaE(tc(e,g),tc(val(year-1,'e'),val(year-1,'g')))}</div>
+    <div><span>Énergie totale ${year}</span><b>${mwh(tot)} MWh</b><span>Électricité ${fmt(tot?sum(e)/tot*100:null)} % · gaz ${fmt(tot?sum(g)/tot*100:null)} %</span>${deltaE(tc(adjE('e')[0],adjE('g')[0]),tc(adjE('e')[1],adjE('g')[1]))}</div>
     <div><span>Coût total ${year}</span><b>${count(c)?fmt(sum(c))+' €':'–'}</b><span>Électricité ${fmt(sum(ce))} € · Gaz ${fmt(sum(cg))} €</span>${deltaCost(c,c1,'t')}</div>
   </div></div>`;
   $('kpis').innerHTML=`
@@ -636,6 +636,12 @@ function kpis(){
   <div class="kpi g"><span>Gaz ${year}</span><b>${mwh(sum(g))} MWh</b><span>Moyenne ${mwh(count(g)?sum(g)/count(g):null)} MWh/mois</span><br>${dc(cg,cg1,'g')}</div>`;
 }
 const pct=(v,p)=>v==null||p==null||!p?null:(v-p)/p*100;
+/* mois en cours : comparaison au jour le jour (mêmes jours l'an dernier) au lieu du mois entier de l'an dernier */
+function dayAdj(k){if(k!=='e'&&k!=='g')return null;const now=new Date();if(year!==now.getFullYear())return null;let t;try{t=tileCmp(k)}catch(e){return null}
+  if(!t||!t.dj||t.ly==null||t.cur==null)return null;const i=now.getMonth(),full=val(year-1,k)[i];
+  return{i,cE:(t.curCmp!=null?t.curCmp:t.cur)*AUTO_DIV,pE:t.ly*AUTO_DIV,f:full?t.ly*AUTO_DIV/full:null}}
+function adjE(k){const a=val(year,k),b=val(year-1,k),d=dayAdj(k);if(d&&a[d.i]!=null&&b[d.i]!=null){const a2=a.slice(),b2=b.slice();a2[d.i]=d.cE;b2[d.i]=d.pE;return[a2,b2]}return[a,b]}
+function adjCost(k,c0,c1){const d=dayAdj(k);if(d&&d.f!=null&&c1[d.i]!=null&&c0[d.i]!=null){const b=c1.slice();b[d.i]=c1[d.i]*d.f;return b}return c1}
 const pctPlugin={id:'pct',afterDatasetsDraw(ch){
   const [prev,cur]=ch.data.datasets,meta=ch.getDatasetMeta(1),ctx=ch.ctx,css=getComputedStyle(document.documentElement);
   const rot=ch.chartArea.width/12<44;
