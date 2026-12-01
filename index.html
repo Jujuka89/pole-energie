@@ -1484,7 +1484,7 @@ function gcells(p){
   return `<span>${m}</span><span>${e}</span>`;
 }
 function svWindow(p,c){
-  const vals=c.valeurs||{},ks=Object.keys(vals).filter(k=>vals[k]!=null).sort();if(!ks.length)return null;
+  const vals=withAuto(c.valeurs||{},slug(c.nom||''),1),ks=Object.keys(vals).filter(k=>vals[k]!=null).sort();if(!ks.length)return null;
   const[yL,mL]=ks[ks.length-1].split('-').map(Number),labels=[],cur=[],prev=[],keys=[];
   for(let i=11;i>=0;i--){const dt=new Date(yL,mL-1-i,1),y=dt.getFullYear(),m=dt.getMonth()+1,k=ymKey(y,m),kp=ymKey(y-1,m);
     keys.push(k);labels.push(MOIS[m-1]+' '+String(y).slice(2));cur.push(vals[k]!=null?vals[k]:null);prev.push(vals[kp]!=null?vals[kp]:null)}
