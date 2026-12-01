@@ -880,6 +880,11 @@ async function rapportGeneral(){
     if(Array.from({length:12},(_,i)=>{const k=year+'-'+String(i+1).padStart(2,'0');return dju[k]!=null||djuC[k]!=null}).some(Boolean)){
       const svg=withLight(()=>djuGaugeU('r')).replace(/var\((--[\w-]+)\)/g,(m,k)=>LIGHT[k]||m).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace('width="100%"','width="760" height="146"');
       gimg=await svgImg(svg,760,146)}}catch(e){gimg=null}finally{djuYear=y0}}
+  /* sankey des économies (page Projets), transformé en image pour le rapport */
+  let sk=null;try{const sv=$('skBox')&&$('skBox').querySelector('svg');
+    if(sv){const vb=(sv.getAttribute('viewBox')||'').split(/\s+/).map(Number),sw=vb[2],sh=vb[3];
+      if(sw>0&&sh>0){const svg=sv.outerHTML.replace(/var\((--[\w-]+)\)/g,(m,k)=>LIGHT[k]||m).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace('width="100%"','width="'+sw+'" height="'+sh+'"');
+        const img=await svgImg(svg,sw,sh);if(img)sk={img,w:sw,h:sh}}}}catch(e){sk=null}
   const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true}),M=14,W=210,L=W-2*M;
   const pf=t=>String(t==null?'':t).replace(/[\u202f\u00a0]/g,' ').replace(/[–\u2212]/g,'-').replace(/[▲▼]\s*/g,'').replace(/€/g,'EUR').replace(/≈/g,'~').replace(/→/g,'->');
   const GR=[15,157,58],RD=[225,29,46],INK=[20,20,20],MU=[100,100,100],sg=v=>v>0?'+':v<0?'-':'';
@@ -925,13 +930,18 @@ async function rapportGeneral(){
   title('Énergie totale par mois : électricité + gaz (MWh)',L*380/900+4);pic(im.mois,L*380/900);
   {const w2=(L-6)/2,h2=w2*340/600;ensure(h2+8);y+=3;
     doc.addImage(chartImg('e','#2b7de9','Électricité (MWh par mois)',600,340),'JPEG',M,y,w2,h2);
-    doc.addImage(chartImg('g','#e6b800','Gaz (MWh par mois)',600,340),'JPEG',M+w2+6,y,w2,h2);y+=h2+4}
+    doc.addImage(chartImg('g','#e6b800','Gaz (MWh par mois)',600,340),'JPEG',M+w2+6,y,w2,h2);y+=h2+12}
   // --- projets : partie simple
   const table=(heads,wd,rows,vide)=>{
     if(!rows.length){note(vide);return}
     ensure(16);let x=M;doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(...MU);heads.forEach((h,i)=>{doc.text(pf(h),x,y);x+=wd[i]});y+=2;doc.setDrawColor(200);doc.line(M,y,W-M,y);y+=4.5;
     rows.forEach(r=>{ensure(7);x=M;r.forEach((c,i)=>{const o=typeof c==='string'?{t:c}:c;doc.setFont('helvetica',o.b?'bold':'normal');doc.setFontSize(9);doc.setTextColor(...(o.c||INK));const ws=doc.splitTextToSize(pf(o.t),wd[i]-2);doc.text(ws[0]+(ws.length>1?'...':''),x,y);x+=wd[i]});y+=6});y+=2};
   const ps=projets.slice().sort((a,b)=>(a.cree||0)-(b.cree||0));
+  const nCo=ps.filter(p=>statutOf(p)==='cours').length,nFi=ps.filter(p=>statutOf(p)==='fini').length;
+  const tbH=n=>n?8.5+6*n:6.5,skTop=11+4;
+  const projH=11+tbH(nCo)+11+tbH(nFi)+(nFi?12:0)+6;
+  let skH=0,skW=0;if(sk){const av=262-projH-skTop;skH=Math.min(sk.h/sk.w*L,Math.max(45,Math.min(av,110)));skW=skH*sk.w/sk.h}
+  ensure(projH+(sk?skTop+skH:0)+4);
   title('Projets en cours',32);
   table(['Projet','Avancement','Durée','Coût','Gains','Confort'],[62,40,26,26,14,14],ps.filter(p=>statutOf(p)==='cours').map(p=>{const t=p.taches||[],k=t.filter(x=>x.fait).length;
     return [{t:p.nom,b:true},t.length?k+'/'+t.length+' ('+Math.round(k/t.length*100)+' %)':'Aucune tâche',p.duree?durTxt(p.duree):'-',p.cout!=null?fmt(p.cout)+' EUR':'-',p.gain!=null?p.gain+'/5':'-',p.confort!=null?p.confort+'/5':'-']}),'Aucun projet en cours.');
@@ -940,6 +950,7 @@ async function rapportGeneral(){
     if(g&&!g.none&&g.conv){const dm=-g.mwh;e={t:sg(dm)+fmt(Math.abs(dm),decs(Math.abs(dm)))+' MWh',c:dm<0?GR:dm>0?RD:INK,b:true};if(g.ne){const de=-g.eur;eu={t:sg(de)+fmt(Math.abs(de))+' EUR',c:de<0?GR:de>0?RD:INK,b:true}}}
     return [{t:p.nom,b:true},m==null?'-':m>=12?'Terminé':m+'/12 mois',p.termine?dfr(p.termine):'-',e,eu]}),'Aucun projet à contrôler.');
   if(ps.some(p=>statutOf(p)==='fini'))note('Écart : comparaison avec les mêmes mois un an plus tôt depuis la fin du projet. Le signe - indique une consommation plus faible (gain, vert), le signe + une consommation plus forte (perte, rouge).');
+  if(sk){title('Économies par projet terminé à contrôler',skH+4);ensure(skH+2);doc.addImage(sk.img,'JPEG',M+(L-skW)/2,y,skW,skH);y+=skH+3}
   // --- énergie totale par année depuis 2018 : juste avant l'objectif 2030
   title('Énergie totale par année depuis 2018 : électricité + gaz (MWh)',L*380/900+16);pic(im.ans,L*380/900);
   note('Gain de chaque année par rapport à l’année précédente (2019 est comparée à 2018) : vert = moins consommé, rouge = plus consommé. L’année en cours (*) n’est pas comptée dans le cumul.');
