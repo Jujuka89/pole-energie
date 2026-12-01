@@ -1236,6 +1236,11 @@ const safe=(f,l)=>{try{f()}catch(e){console.error(l,e);if(window.__showErr)windo
 let tuiles={};
 const keyOk=k=>k==='e'||k==='g'||(typeof k==='string'&&k.startsWith('c:')&&compteurs.some(c=>c.id===k.slice(2)))||(typeof k==='string'&&k.startsWith('a:')&&!!(autoMap[k.slice(2)]||autoNames[k.slice(2)]));
 const keyName=k=>k==='e'?'Électricité (compteur principal)':k==='g'?'Gaz (compteur principal)':k&&k.startsWith('c:')?((compteurs.find(c=>c.id===k.slice(2))||{}).nom||'compteur'):k&&k.startsWith('a:')?(autoNames[k.slice(2)]||k.slice(2)):'';
+/* consommation par jour reconstituée depuis les index : l'écart entre deux relevés est réparti à parts égales sur les jours qui les séparent */
+function dailyCons(m,id){const ds=Object.keys(m).sort(),out={},T=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
+  for(let i=1;i<ds.length;i++){const a=ds[i-1],b=ds[i];if(id&&autoCancel[id+'|'+b])continue;const n=Math.round((T(b)-T(a))/864e5);if(n<1||n>35)continue;let x=m[b]-m[a];if(x<0)x=m[b];
+    for(let k=1;k<=n;k++)out[new Date(T(a)+k*864e5).toISOString().slice(0,10)]=x/n}
+  return out}
 /* consommation du mois en cours d'un compteur, et du même mois l'an dernier (à la même date si on a les index) */
 function tileCmp(key){if(!key)return null;
   const now=new Date(),ym=ymKey(now.getFullYear(),now.getMonth()+1),ymL=ymKey(now.getFullYear()-1,now.getMonth()+1);
@@ -1244,13 +1249,16 @@ function tileCmp(key){if(!key)return null;
   else if(key.startsWith('c:')){const c=compteurs.find(x=>x.id===key.slice(2));if(!c)return null;id=slug(c.nom||'');unit=c.unite||'';man=q=>{const v=(c.valeurs||{})[q];return v!=null?v:null}}
   else if(key.startsWith('a:')){id=key.slice(2);man=()=>null}
   else return null;
-  const m=autoMap[id]||{},ds=Object.keys(m).sort(),inM=ds.filter(d=>d.slice(0,7)===ym);let cur,ly=null;
-  if(inM.length){const end=inM[inM.length-1],base=ds.filter(d=>d<ym+'-01').pop()||inM[0];cur=idxSum(m,base,end,id)/dv;
-    const dj=end.slice(8),inL=ds.filter(d=>d.slice(0,7)===ymL&&d.slice(8)<=dj),baseL=ds.filter(d=>d<ymL+'-01').pop()||inL[0];
-    if(inL.length&&baseL&&baseL<inL[inL.length-1])ly=idxSum(m,baseL,inL[inL.length-1],id)/dv}
+  const m=autoMap[id]||{},ds=Object.keys(m).sort(),inM=ds.filter(d=>d.slice(0,7)===ym);let cur,ly=null,dj=0,est=false,curCmp=null,dayC=null,dayL=null;
+  if(inM.length){const end=inM[inM.length-1],base=ds.filter(d=>d<ym+'-01').pop()||inM[0];cur=idxSum(m,base,end,id)/dv;dj=+end.slice(8);
+    /* comparaison jour par jour : cumul du 1er au jour N ce mois-ci, contre le cumul du 1er au jour N du même mois l'an dernier */
+    const dc=dailyCons(m,id),p2=k=>String(k).padStart(2,'0'),y0=now.getFullYear(),mo=now.getMonth()+1,
+      sumD=(y,n)=>{let t=0;for(let k=1;k<=n;k++){const v=dc[y+'-'+p2(mo)+'-'+p2(k)];if(v==null)return null;t+=v}return t},a=sumD(y0,dj),b=sumD(y0-1,dj);
+    if(a!=null&&b!=null){curCmp=a/dv;ly=b/dv;dayC=dc[ym+'-'+p2(dj)]/dv;dayL=dc[ymL+'-'+p2(dj)]/dv}}
   else cur=man(ym);
-  if(ly==null)ly=man(ymL);
-  return{cur,ly,unit}}
+  /* pas de relevés journaliers l'an dernier : mois complet de l'an dernier ramené au prorata des jours écoulés (jamais le mois entier) */
+  if(ly==null){ly=man(ymL);if(ly!=null&&dj>0){ly=ly*dj/new Date(now.getFullYear()-1,now.getMonth()+1,0).getDate();est=true}}
+  return{cur,ly,unit,dj,est,curCmp,dayC,dayL}}
 function tileEnergy(el,icon,title,defUnit,key){if(!el)return;
   const now=new Date(),mn=MOISL[now.getMonth()].toLowerCase(),y=now.getFullYear(),r=tileCmp(key),unit=r?(r.unit||defUnit):defUnit,
     head=`<span class="tt">${icon} ${title}${unit?' '+esc(unit):''} · ${mn}</span>`;el.dataset.key=key||'';
@@ -1258,8 +1266,10 @@ function tileEnergy(el,icon,title,defUnit,key){if(!el)return;
   if(!r||r.cur==null){el.innerHTML=head+'<span class="tv">–</span><span class="ts">Pas de valeur ce mois-ci pour « '+esc(keyName(key))+' ». Cliquez pour l’ouvrir, ✎ pour changer de compteur.</span>';return}
   const dec=0;let h=head+`<span class="tv">${fmt(r.cur,dec)}${unit?' '+esc(unit):''}</span>`;
   if(!r.ly)h+=`<span class="ts">${mn} ${y-1} : pas de données comparables</span>`;
-  else{const d=r.cur-r.ly,q=d/r.ly*100,ok=d<=0;
-    h+=`<span class="tg ${ok?'ok':'bad'}">${ok?'✔ En avance':'✖ En retard'} : ${d>0?'+':d<0?'-':''}${fmt(Math.abs(d),dec)}${unit?' '+esc(unit):''} (${q>0?'+':''}${fmt(q,1)} %)</span>`}
+  else{const d=(r.curCmp!=null?r.curCmp:r.cur)-r.ly,q=d/r.ly*100,ok=d<=0;
+    h+=`<span class="tg ${ok?'ok':'bad'}">${ok?'✔ En avance':'✖ En retard'} : ${d>0?'+':d<0?'-':''}${fmt(Math.abs(d),dec)}${unit?' '+esc(unit):''} (${q>0?'+':''}${fmt(q,1)} %)</span>`;
+    if(r.dj){h+=`<span class="ts">Cumul ${r.dj===1?'au 1ᵉʳ '+mn:'du 1 au '+r.dj+' '+mn} · ${y-1} : ${fmt(r.ly,dec)}${unit?' '+esc(unit):''}${r.est?' (estimé au prorata)':''}</span>`;
+      if(r.dayC!=null&&r.dj>1){const e=r.dayC-r.dayL;h+=`<span class="ts">Dernier jour (${r.dj} ${mn}) : ${e>0?'+':e<0?'-':''}${fmt(Math.abs(e),decs(Math.abs(e)))}${unit?' '+esc(unit):''} vs ${y-1}</span>`}}}
   el.innerHTML=h}
 function gazKey(){if(keyOk(tuiles.gaz))return tuiles.gaz;
   const isGT=t=>/gaz/.test(t)&&/total/.test(t),gtC=compteurs.find(c=>isGT(slug(c.nom||''))),gtA=Object.keys(autoMap).find(a=>isGT(slug(autoNames[a]||'')+' '+a));
