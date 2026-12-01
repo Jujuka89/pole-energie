@@ -641,7 +641,7 @@ const pctPlugin={id:'pct',afterDatasetsDraw(ch){
   const rot=ch.chartArea.width/12<44;
   ctx.save();ctx.font='700 11px "Segoe UI",system-ui,sans-serif';
   meta.data.forEach((bar,i)=>{
-    const q=pct(cur.data[i],prev.data[i]);if(q==null)return;
+    const q=pct((cur.pctCur||cur.data)[i],(cur.pctRef||prev.data)[i]);if(q==null)return;
     const r=Math.round(q);ctx.fillStyle=css.getPropertyValue(r>0?'--bad':r<0?'--ok':'--mute').trim();
     const t=(r>0?'+':'')+r+'%';
     if(rot){ctx.save();ctx.translate(bar.x,bar.y-5);ctx.rotate(-Math.PI/2);ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(t,0,0);ctx.restore()}
@@ -1198,9 +1198,11 @@ function draw(id,k,color){
   /* mois en cours (pas fini) : barre plus claire avec contour en pointillés */
   const now=new Date(),cm=year===now.getFullYear()?now.getMonth():-1,base=css.getPropertyValue(color).trim(),mm=/^#([0-9a-f]{6})$/i.exec(base),nn=mm?parseInt(mm[1],16):0,soft=mm?`rgba(${nn>>16},${nn>>8&255},${nn&255},.35)`:base;
   ds[1].backgroundColor=MOIS.map((_,i)=>i===cm?soft:base);ds[1].borderColor=base;ds[1].borderWidth=MOIS.map((_,i)=>i===cm?2:0);ds[1].borderDash=[5,4];
+  /* mois en cours : pourcentage au jour le jour (mêmes jours l'an dernier), pas contre le mois entier */
+  if(cm>=0&&ds[1].data[cm]!=null){const t=tileCmp(k);if(t&&t.dj&&t.ly!=null&&t.cur!=null){const pc=ds[1].data.slice(),pr=ds[0].data.slice();pc[cm]=t.curCmp!=null?t.curCmp:t.cur;pr[cm]=t.ly;ds[1].pctCur=pc;ds[1].pctRef=pr}}
   if(charts[id]){charts[id].data.datasets=ds;charts[id].options.scales.x.ticks.color=txt;charts[id].update();return}
   charts[id]=new Chart($(id),{type:'bar',data:{labels:MOIS,datasets:ds},plugins:[pctPlugin],options:{maintainAspectRatio:false,layout:{padding:{top:34}},
-    plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>`${c.dataset.label} : ${fmt(c.parsed.y)} MWh`,afterLabel:c=>{if(c.datasetIndex!==1)return;const q=pct(c.parsed.y,c.chart.data.datasets[0].data[c.dataIndex]);return q==null?'':(q>0?'+':'')+fmt(q,1)+' % vs '+(year-1)}}}},
+    plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>`${c.dataset.label} : ${fmt(c.parsed.y)} MWh`,afterLabel:c=>{if(c.datasetIndex!==1)return;const pv=(c.dataset.pctRef||c.chart.data.datasets[0].data)[c.dataIndex],q=pct((c.dataset.pctCur||c.dataset.data)[c.dataIndex],pv);return q==null?'':(q>0?'+':'')+fmt(q,1)+' % vs '+(year-1)+(c.dataset.pctRef&&pv!==c.chart.data.datasets[0].data[c.dataIndex]?' (mêmes jours)':'')}}}},
     scales:{x:{ticks:{color:txt},grid:{display:false}},y:{beginAtZero:true,title:{display:true,text:'MWh',color:txt},ticks:{color:txt},grid:{display:false}}}}});
 }
 
@@ -1443,7 +1445,7 @@ const gainPlugin={id:'gain',afterDatasetsDraw(ch){
   const rot=ch.chartArea.width/ch.data.labels.length<56;
   ctx.save();ctx.font='700 11px "Segoe UI",system-ui,sans-serif';
   meta.data.forEach((bar,i)=>{
-    const v=cur.data[i],pv=prev.data[i];if(v==null||pv==null||!pv)return;
+    const v=(cur.pctCur||cur.data)[i],pv=(cur.pctRef||prev.data)[i];if(v==null||pv==null||!pv)return;
     const q=(v-pv)/pv*100,d=v-pv,a=Math.abs(d),r=Math.round(q);
     const cc=((ch.options.plugins||{}).gain||{}).colors||{};ctx.fillStyle=cc[d<0?'ok':d>0?'bad':'mute']||css.getPropertyValue(d<0?'--ok':d>0?'--bad':'--mute').trim();
     const t1=(r>0?'+':'')+r+' %',t2=(d>0?'+':d<0?'-':'')+fmt(a,decs(a))+(unit?' '+unit:'');
@@ -1822,13 +1824,16 @@ function drawYearCmp(key,mon,mk,lp){
   const Y=cptYr[key];if(sel.dataset.sig!==sig){sel.innerHTML=ys.map(y=>`<option value="${y}">${y}</option>`).join('');sel.dataset.sig=sig}sel.value=Y;
   const nowM=new Date().getMonth(),inc=Y===new Date().getFullYear(),AMB='#f59e0b',pal=(c0,n)=>Array.from({length:12},(_,i)=>inc&&i===nowM?AMB:c0);
   const cur=[],prev=[];for(let m=1;m<=12;m++){const v=mon[ymKey(Y,m)],p=mon[ymKey(Y-1,m)];cur.push(v!=null?v:null);prev.push(p!=null?p:null)}
+  /* mois en cours : comparaison au jour le jour (mêmes jours l'an dernier) pour le pourcentage et le gain */
+  const cmpC=cur.slice(),cmpP=prev.slice();let dayCmp=false;
+  if(inc&&cur[nowM]!=null){const eg=key==='E'||key==='G',t=tileCmp(eg?key.toLowerCase():'c:'+key),f=eg?AUTO_DIV:1;if(t&&t.dj&&t.ly!=null&&t.cur!=null){cmpC[nowM]=(t.curCmp!=null?t.curCmp:t.cur)*f;cmpP[nowM]=t.ly*f;dayCmp=true}}
   const wrap=cv.parentElement;
   if(!cur.some(v=>v!=null)&&!prev.some(v=>v!=null)){wrap.style.display='none';st.innerHTML='<p class="note" style="margin:0">Aucune valeur en '+Y+' ni en '+(Y-1)+'.</p>';return}
   wrap.style.display='';
-  const fm=x=>fmt(x,decs(Math.abs(x)));let a=0,b=0,k=0;cur.forEach((v,i)=>{if(v!=null&&prev[i]!=null){a+=v;b+=prev[i];k++}});
+  const fm=x=>fmt(x,decs(Math.abs(x)));let a=0,b=0,k=0;cmpC.forEach((v,i)=>{if(v!=null&&cmpP[i]!=null){a+=v;b+=cmpP[i];k++}});
   if(k&&b){const q=(a-b)/Math.abs(b)*100,g=b-a;st.innerHTML=`<span class="delta ${q<0?'down':q>0?'up':'flat'}">${k===12?'Année '+Y:k+' mois comparables en '+Y} : ${fm(a*mk.k)} contre ${fm(b*mk.k)}${mk.u?' '+esc(mk.u):''} en ${Y-1} (${q>0?'+':''}${fmt(q,1)} %) · ${g>=0?'gain':'perte'} de ${fm(Math.abs(g)*mk.k)}${mk.u?' '+esc(mk.u):''}</span>`}
   else st.innerHTML='<p class="note" style="margin:0">Pas de mois comparable entre '+Y+' et '+(Y-1)+'.</p>';
-  if(inc&&cur[nowM]!=null)st.insertAdjacentHTML('beforeend','<p class="note" style="margin:2px 0 0">Barre orange : mois en cours, pas encore terminé.</p>');
+  if(inc&&cur[nowM]!=null)st.insertAdjacentHTML('beforeend','<p class="note" style="margin:2px 0 0">Barre orange : mois en cours, pas encore terminé.'+(dayCmp?' Son pourcentage est calculé sur les mêmes jours de l’an dernier.':'')+'</p>');
   const marks=(lp||[]).filter(p=>p.termine&&+p.termine.slice(0,4)===Y).map(p=>({idx:+p.termine.slice(5,7)-1,txt:'Projet terminé : '+p.nom}));
   const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n).trim(),txt=col('--mute'),u=mk.u?' ('+mk.u+')':'',cv2=x=>x.map(v=>v==null?null:v*mk.k);
   if(md!=='c'){ /* consommation / DJU : même graphique que la page DJU */
@@ -1852,10 +1857,10 @@ function drawYearCmp(key,mon,mk,lp){
     return}
   cptCharts[key]=new Chart(cv,{type:'bar',data:{labels:MOIS.slice(),datasets:[
     {label:'Année '+(Y-1)+u,data:cv2(prev),backgroundColor:col('--prev')},
-    {label:'Année '+Y+u,data:cv2(cur),backgroundColor:pal(col('--s-ctrl'))}]},
+    {label:'Année '+Y+u,data:cv2(cur),pctCur:cv2(cmpC),pctRef:cv2(cmpP),backgroundColor:pal(col('--s-ctrl'))}]},
     plugins:[gainPlugin,cptMark],
     options:{maintainAspectRatio:false,layout:{padding:{top:window.innerWidth<600?105:58}},plugins:{legend:{labels:{color:txt}},cptmark:{marks},gain:{unit:mk.u},
-      tooltip:{callbacks:{label:t=>`${t.dataset.label} : ${fmt(t.parsed.y,decs(Math.abs(t.parsed.y)))}`,afterLabel:t=>{if(t.datasetIndex!==1)return;const pv=t.chart.data.datasets[0].data[t.dataIndex],q=pct(t.parsed.y,pv);if(q==null)return '';const d=t.parsed.y-pv;return (q>0?'+':'')+fmt(q,1)+' % vs '+(Y-1)+' · '+(d>0?'+':d<0?'-':'')+fmt(Math.abs(d),decs(Math.abs(d)))+(mk.u?' '+mk.u:'')}}}},
+      tooltip:{callbacks:{label:t=>`${t.dataset.label} : ${fmt(t.parsed.y,decs(Math.abs(t.parsed.y)))}`,afterLabel:t=>{if(t.datasetIndex!==1)return;const pv=(t.dataset.pctRef||t.chart.data.datasets[0].data)[t.dataIndex],yv=(t.dataset.pctCur||t.dataset.data)[t.dataIndex],q=pct(yv,pv);if(q==null)return '';const d=yv-pv;return (q>0?'+':'')+fmt(q,1)+' % vs '+(Y-1)+(t.dataset.pctRef&&pv!==t.chart.data.datasets[0].data[t.dataIndex]?' (mêmes jours)':'')+' · '+(d>0?'+':d<0?'-':'')+fmt(Math.abs(d),decs(Math.abs(d)))+(mk.u?' '+mk.u:'')}}}},
       scales:{x:{ticks:{color:txt},grid:{display:false}},y:{beginAtZero:true,title:{display:true,text:'Consommation par mois'+u,color:txt},ticks:{color:txt},grid:{display:false}}}}});
 }
 /* mois sans total saisi mais avec des index automatiques : total calculé à partir des index (mois en cours compris) */
