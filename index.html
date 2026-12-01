@@ -1323,7 +1323,7 @@ function render(){
   {const sg=Object.keys(djuB).length+'|'+Object.keys(djuCB).length+'|'+compteurs.map(c=>c.id+(c.valeurs?Object.keys(c.valeurs).length:0)).join(',');if(sg!==djuSig){djuSig=sg;safe(fillCpt,'compteurs')}}
   const ys=[...new Set([...data.map(d=>+d.m.slice(0,4)),...Object.keys(totaux).map(Number),new Date().getFullYear(),year])].sort((a,b)=>b-a);
   $('year').innerHTML=ys.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('');
-  safe(kpis,'cartes');safe(gazM3Tile,'case gaz m3');safe(elecTile,'case électricité');safe(djuTile,'case DJU');safe(sideEco,'économies');safe(renderSankey,'sankey');safe(()=>draw('cE','e','--elec'),'graphique électricité');safe(()=>draw('cG','g','--gaz'),'graphique gaz');safe(drawCumul,'graphique cumul');safe(drawTotal,'graphique total');safe(grids,'relevés');safe(cptEG,'graphiques compteurs principaux');$('pdf').textContent='Télécharger le rapport PDF '+year;
+  safe(kpis,'cartes');safe(gazM3Tile,'case gaz m3');safe(elecTile,'case électricité');safe(djuTile,'case DJU');safe(sideEco,'économies');safe(renderSankey,'sankey');safe(()=>draw('cE','e','--elec'),'graphique électricité');safe(()=>draw('cG','g','--gaz'),'graphique gaz');safe(drawCumul,'graphique cumul');safe(drawTotal,'graphique total');safe(grids,'relevés');safe(cptEG,'graphiques compteurs principaux');safe(ctlRefresh,'projets à contrôler (jour par jour)');$('pdf').textContent='Télécharger le rapport PDF '+year;
 }
 const num=v=>v===''?null:+v;
 
@@ -1430,22 +1430,33 @@ const gainPlugin={id:'gain',afterDatasetsDraw(ch){
 const cptIds=p=>[...new Set([p.compteurId,p.compteurId2].filter(Boolean))];
 const cptsOf=p=>cptIds(p).map(id=>compteurs.find(x=>x.id===id)).filter(Boolean);
 const usesC=(p,id)=>cptIds(p).includes(id);
+/* mois en cours (index quotidiens pas encore complets) : consommation jusqu'au dernier jour relevé, comparée aux mêmes jours un an plus tôt.
+   null = mois complet ou sans index automatiques (valeur mensuelle normale) ; {none:true} = mois incomplet sans équivalent un an plus tôt (ignoré) */
+function autoSamePeriod(id,ym){
+  const m=autoMap[id]||{},ds=Object.keys(m).sort(),inM=ds.filter(d=>d.slice(0,7)===ym);if(!inM.length)return null;
+  const r=autoMonth(id,ym);if(!r||r.left<=0)return null;
+  const last=inM[inM.length-1],py=ymKey(+ym.slice(0,4)-1,+ym.slice(5,7)),cut=py+'-'+last.slice(8),mp={};
+  ds.forEach(d=>{if(d<=cut)mp[d]=m[d]});
+  const q=autoMonth(id,py,mp);if(!q||q.v<0||r.v<0)return{inc:true,none:true};
+  return{inc:true,cur:r.v,prev:q.v,to:last}}
 function projGainC(p,c){
   const rd=p.termine||p.debut;if(!c||!rd)return null;
-  const u=(c.unite||'').trim().toLowerCase(),f=u==='mwh'?1:u==='kwh'?0.001:null,vals=c.valeurs||{};
+  const u=(c.unite||'').trim().toLowerCase(),f=u==='mwh'?1:u==='kwh'?0.001:null,cid=slug(c.nom||''),man=c.valeurs||{},vals=withAuto(man,cid,1);
   const d0=new Date(rd+'T00:00'),endKey=ymKey(d0.getFullYear(),d0.getMonth()+1);
-  let units=0,prevS=0,curS=0,eur=0,ne=0,n=0;
-  Object.keys(vals).sort().forEach(k=>{if(k<=endKey||vals[k]==null)return;const[y,m]=k.split('-').map(Number),pv=vals[ymKey(y-1,m)];if(pv==null)return;
-    const g=pv-vals[k];units+=g;prevS+=pv;curS+=vals[k];n++;
+  let units=0,prevS=0,curS=0,eur=0,ne=0,n=0,to=null;
+  Object.keys(vals).sort().forEach(k=>{if(k<=endKey||vals[k]==null)return;const[y,m]=k.split('-').map(Number);let cv=vals[k],pv=vals[ymKey(y-1,m)];
+    if(man[k]==null){const sp=autoSamePeriod(cid,k);if(sp){if(sp.none)return;cv=sp.cur;pv=sp.prev;if(!to||sp.to>to)to=sp.to}}
+    if(pv==null)return;
+    const g=pv-cv;units+=g;prevS+=pv;curS+=cv;n++;
     if(f!=null){const pr=c.energie?priceOf(y,c.energie,null):null;if(pr!=null){eur+=g*f*pr;ne++}}});
   if(!n)return{none:true};
-  return{n,units,prevS,curS,q:prevS?(curS-prevS)/Math.abs(prevS)*100:null,conv:f!=null,mwh:f!=null?units*f:null,eur,ne,unite:c.unite||''};
+  return{n,units,prevS,curS,to,q:prevS?(curS-prevS)/Math.abs(prevS)*100:null,conv:f!=null,mwh:f!=null?units*f:null,eur,ne,unite:c.unite||''};
 }
 function projGain(p){
   const cs=cptsOf(p);if(!cs.length||!(p.termine||p.debut))return null;
   const gs=cs.map(c=>projGainC(p,c)).filter(Boolean),ok=gs.filter(g=>!g.none&&g.conv);
   if(!ok.length)return gs.some(g=>!g.none&&!g.conv)?{conv:false}:{none:true};
-  return{conv:true,mwh:ok.reduce((a,g)=>a+g.mwh,0),eur:ok.reduce((a,g)=>a+g.eur,0),ne:ok.reduce((a,g)=>a+g.ne,0),n:Math.max(...ok.map(g=>g.n))};
+  return{conv:true,mwh:ok.reduce((a,g)=>a+g.mwh,0),eur:ok.reduce((a,g)=>a+g.eur,0),ne:ok.reduce((a,g)=>a+g.ne,0),n:Math.max(...ok.map(g=>g.n)),to:ok.map(g=>g.to).filter(Boolean).sort().pop()||null};
 }
 function gcells(p){
   const g=projGain(p),dash=t=>`<span title="${t}">–</span>`;
@@ -1453,7 +1464,7 @@ function gcells(p){
   if(g.none)return dash('Il faut des valeurs après le projet et les mêmes mois un an plus tôt')+dash('');
   if(!g.conv)return dash('Unité du compteur non convertible : utilisez kWh ou MWh')+dash('');
   const cl=v=>v<0?'down':v>0?'up':'flat',sg=v=>v>0?'+':v<0?'-':'',dm=-g.mwh,de=-g.eur;
-  const m=`<span class="delta ${cl(dm)}" style="margin:0">${sg(dm)}${fmt(Math.abs(dm),decs(Math.abs(dm)))} MWh</span>`;
+  const m=`<span class="delta ${cl(dm)}" style="margin:0"${g.to?' title="Mis à jour jour par jour : mois en cours comparé aux mêmes jours un an plus tôt, jusqu’au '+dfr(g.to)+'"':''}>${sg(dm)}${fmt(Math.abs(dm),decs(Math.abs(dm)))} MWh</span>`;
   const e=g.ne?`<span class="delta ${cl(de)}" style="margin:0">${sg(de)}${fmt(Math.abs(de))} €</span>`:dash('Précisez l’énergie du compteur (page Relevés) et les prix de l’année');
   return `<span>${m}</span><span>${e}</span>`;
 }
@@ -1538,8 +1549,17 @@ const avance=p=>{const n=(p.taches||[]).length;return n?nFait(p)/n:0};
 const byAvance=(x,y)=>avance(y)-avance(x)||nFait(y)-nFait(x)||(x.cree||0)-(y.cree||0);
 function ecoTotal(y,ref){
   let sav=0,n=0;
-  ['g','e'].forEach(k=>{const a=val(y,k),b=val(ref,k);let s1=0,s0=0,m=0;a.forEach((v,i)=>{if(v!=null&&b[i]!=null){s1+=v;s0+=b[i];m++}});if(m&&s0){sav+=(s0-s1)/1000;n++}});
+  ['g','e'].forEach(k=>{const a=val(y,k),b=val(ref,k);let s1=0,s0=0,m=0;a.forEach((v,i)=>{const sp=autoSamePeriod(k,y+'-'+String(i+1).padStart(2,'0'));
+      if(sp){if(!sp.none){s1+=sp.cur*AUTO_DIV;s0+=sp.prev*AUTO_DIV;m++}return}
+      if(v!=null&&b[i]!=null){s1+=v;s0+=b[i];m++}});if(m&&s0){sav+=(s0-s1)/1000;n++}});
   return n?sav:null}
+/* projets terminés à contrôler : tableau, total économisé et sankey suivent les index reçus jour par jour (et le changement de date) */
+let ctlSig='';
+function ctlRefresh(){
+  const sig=projets.filter(x=>statutOf(x)==='fini').map(x=>{const g=projGain(x);return x.id+':'+(g&&g.conv?g.mwh.toFixed(4)+'|'+g.eur.toFixed(2)+'|'+(g.to||''):g?'x':'-')}).join(';')+'|'+(ecoTotal(year,year-1)||0).toFixed(4)+'|'+new Date().toDateString();
+  if(sig===ctlSig)return;ctlSig=sig;
+  safe(renderProj,'projets');safe(sideCtl,'projets à contrôler');safe(renderSankey,'sankey')}
+setInterval(()=>{try{ctlRefresh()}catch(e){}},600000);
 function renderSankey(){
   const box=$('skBox');
   const L=projets.filter(x=>statutOf(x)==='fini').map(pj=>({pj,g:projGain(pj)})).filter(o=>o.g&&!o.g.none&&o.g.conv).sort((a,b)=>b.g.mwh-a.g.mwh);
