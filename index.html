@@ -1490,7 +1490,7 @@ function svWindow(p,c){
     keys.push(k);labels.push(MOIS[m-1]+' '+String(y).slice(2));cur.push(vals[k]!=null?vals[k]:null);prev.push(vals[kp]!=null?vals[kp]:null)}
   let endIdx=-1,endTxt='';
   const rd=p.termine||p.debut;if(rd){const d=new Date(rd+'T00:00');endIdx=keys.indexOf(ymKey(d.getFullYear(),d.getMonth()+1));endTxt=(p.termine?'Projet terminé en ':'Projet commencé en ')+MOIS[d.getMonth()]+' '+d.getFullYear()}
-  return{labels,cur,prev,endIdx,endTxt};
+  return{labels,cur,prev,endIdx,endTxt,keys};
 }
 function suiviBloc(p,c,i,fm){
   const w=svWindow(p,c),mk=munit(c),nom=`<h5 style="margin:14px 0 0;font-size:.95rem">${esc(c.nom)}${c.unite?' ('+esc(c.unite)+')':''}</h5>`;
@@ -1525,9 +1525,12 @@ function drawSuiviCharts(){
   projets.forEach(p=>{const st=statutOf(p);if(st!=='fini'&&st!=='clos'&&st!=='cours')return;
     cptsOf(p).forEach((c,i)=>{const cv=document.getElementById('svc-'+p.id+'-'+i),w=svWindow(p,c);if(!cv||!w)return;
       const mk=munit(c),u=mk.u?' ('+mk.u+')':'',cv2=a=>a.map(v=>v==null?null:v*mk.k);
+      /* mois en cours (pas fini) : barre plus claire avec contour en pointillés */
+      const nd=new Date(),nowK=ymKey(nd.getFullYear(),nd.getMonth()+1),b0=col('--s-ctrl'),hx=/^#([0-9a-f]{6})$/i.exec(b0),hn=hx?parseInt(hx[1],16):0,soft=hx?`rgba(${hn>>16},${hn>>8&255},${hn&255},.35)`:b0;
+      const svBase=w.keys.map(k=>k===nowK?soft:b0);
       svCharts[p.id+'-'+i]=new Chart(cv,{type:'bar',data:{labels:w.labels,datasets:[
         {label:'Mêmes mois un an plus tôt'+u,data:cv2(w.prev),backgroundColor:col('--prev')},
-        {label:'12 derniers mois'+u,data:cv2(w.cur),backgroundColor:col('--s-ctrl')}]},
+        {label:'12 derniers mois'+u,data:cv2(w.cur),backgroundColor:svBase,borderColor:svBase,borderWidth:w.keys.map(k=>k===nowK?2:0),borderDash:[5,4]}]},
         plugins:[gainPlugin,cptMark],
         options:{maintainAspectRatio:false,layout:{padding:{top:window.innerWidth<600?105:58}},plugins:{legend:{labels:{color:txt}},cptmark:{marks:w.endIdx>=0?[{idx:w.endIdx,txt:w.endTxt}]:[]},gain:{unit:mk.u},
           tooltip:{callbacks:{label:t=>`${t.dataset.label} : ${fmt(t.parsed.y,decs(Math.abs(t.parsed.y)))}`,afterLabel:t=>{if(t.datasetIndex!==1)return;const pv=t.chart.data.datasets[0].data[t.dataIndex],q=pct(t.parsed.y,pv);if(q==null)return '';const d=t.parsed.y-pv;return (q>0?'+':'')+fmt(q,1)+' % vs un an plus tôt · '+(d>0?'+':d<0?'-':'')+fmt(Math.abs(d),decs(Math.abs(d)))+(mk.u?' '+mk.u:'')}}}},
