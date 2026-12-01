@@ -935,10 +935,22 @@ async function rapportGeneral(){
   if(gimg){title('DJU : les 12 mois de '+year,L*146/760+22);pic(gimg,L*146/760);note('DJU Unique = DJU chaud - DJU froid : positif quand il fait froid (bleu), négatif quand il fait chaud (rouge).')}
   y+=8;
   // --- projets : partie simple
+  /* jauge d'avancement par tâche, comme sur le site : une case par tâche (couleur du métier), faites pleines, prochaine en contour */
+  const MCOL={'Élec':[43,125,233],'CVC':[139,92,246],'Plombier':[13,148,136]},LN=[221,224,220];
+  const gaugeSeg=(x,yb,w,p)=>{const t=p.taches||[],k=t.filter(q=>q.fait).length,nx=t.findIndex(q=>!q.fait),h=4.8,y0=yb-3.6;
+    doc.setFillColor(...LN);doc.roundedRect(x,y0,w,h,h/2,h/2,'F');
+    if(t.length){const g=0.5,pad=0.5,sw=(w-2*pad-g*(t.length-1))/t.length;
+      t.forEach((q,i)=>{const c=MCOL[q.m]||[102,112,117],lt=c.map((v,j)=>Math.round(v*0.24+LN[j]*0.76)),sx=x+pad+i*(sw+g);
+        if(q.fait){doc.setFillColor(...c);doc.roundedRect(sx,y0+pad,sw,h-2*pad,0.7,0.7,'F')}
+        else if(i===nx){doc.setFillColor(...lt);doc.setDrawColor(...c);doc.setLineWidth(0.3);doc.roundedRect(sx,y0+pad,sw,h-2*pad,0.7,0.7,'FD');doc.setLineWidth(0.2)}
+        else{doc.setFillColor(...lt);doc.roundedRect(sx,y0+pad,sw,h-2*pad,0.7,0.7,'F')}})}
+    const tx=t.length?k+'/'+t.length:'0 tâche';doc.setFont('helvetica','bold');doc.setFontSize(7.5);
+    doc.setTextColor(255,255,255);[[-.25,0],[.25,0],[0,-.25],[0,.25]].forEach(([dx,dy])=>doc.text(tx,x+w/2+dx,yb+dy,{align:'center'}));
+    doc.setTextColor(...INK);doc.text(tx,x+w/2,yb,{align:'center'})};
   const table=(heads,wd,rows,vide)=>{
     if(!rows.length){note(vide);return}
     ensure(16);let x=M;doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(...MU);heads.forEach((h,i)=>{doc.text(pf(h),x,y);x+=wd[i]});y+=2;doc.setDrawColor(200);doc.line(M,y,W-M,y);y+=4.5;
-    rows.forEach(r=>{ensure(7);x=M;r.forEach((c,i)=>{const o=typeof c==='string'?{t:c}:c;doc.setFont('helvetica',o.b?'bold':'normal');doc.setFontSize(9);doc.setTextColor(...(o.c||INK));const ws=doc.splitTextToSize(pf(o.t),wd[i]-2);doc.text(ws[0]+(ws.length>1?'...':''),x,y);x+=wd[i]});y+=6});y+=2};
+    rows.forEach(r=>{ensure(7);x=M;r.forEach((c,i)=>{const o=typeof c==='string'?{t:c}:c;if(o.seg){gaugeSeg(x,y,wd[i]-8,o.seg)}else{doc.setFont('helvetica',o.b?'bold':'normal');doc.setFontSize(9);doc.setTextColor(...(o.c||INK));const ws=doc.splitTextToSize(pf(o.t),wd[i]-2);doc.text(ws[0]+(ws.length>1?'...':''),x,y)}x+=wd[i]});y+=6});y+=2};
   const ps=projets.slice().sort((a,b)=>(a.cree||0)-(b.cree||0));
   doc.addPage();y=20;
   doc.setFont('helvetica','bold');doc.setFontSize(20);doc.setTextColor(...INK);doc.text('Projets',M,y);y+=3;doc.setDrawColor(200);doc.line(M,y,W-M,y);y+=6;
@@ -949,7 +961,7 @@ async function rapportGeneral(){
   ensure(projH+(sk?skTop+skH:0)+4);
   title('Projets en cours',32);
   table(['Projet','Avancement','Durée','Coût','Gains','Confort'],[62,40,26,26,14,14],ps.filter(p=>statutOf(p)==='cours').map(p=>{const t=p.taches||[],k=t.filter(x=>x.fait).length;
-    return [{t:p.nom,b:true},t.length?k+'/'+t.length+' ('+Math.round(k/t.length*100)+' %)':'Aucune tâche',p.duree?durTxt(p.duree):'-',p.cout!=null?fmt(p.cout)+' EUR':'-',p.gain!=null?p.gain+'/5':'-',p.confort!=null?p.confort+'/5':'-']}),'Aucun projet en cours.');
+    return [{t:p.nom,b:true},{seg:p},p.duree?durTxt(p.duree):'-',p.cout!=null?fmt(p.cout)+' EUR':'-',p.gain!=null?p.gain+'/5':'-',p.confort!=null?p.confort+'/5':'-']}),'Aucun projet en cours.');
   title('Projets terminés à contrôler',32);
   table(['Projet','Contrôle 12 mois','Terminé le','Écart énergie','Écart EUR'],[60,32,26,34,30],ps.filter(p=>statutOf(p)==='fini').map(p=>{const m=ctlMonths(p),g=projGain(p);let e='-',eu='-';
     if(g&&!g.none&&g.conv){const dm=-g.mwh;e={t:sg(dm)+fmt(Math.abs(dm),decs(Math.abs(dm)))+' MWh',c:dm<0?GR:dm>0?RD:INK,b:true};if(g.ne){const de=-g.eur;eu={t:sg(de)+fmt(Math.abs(de))+' EUR',c:de<0?GR:de>0?RD:INK,b:true}}}
