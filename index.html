@@ -887,7 +887,9 @@ async function rapportGeneral(){
   const title=(t,need=30)=>{ensure(need+14);y+=3;doc.setFont('helvetica','bold');doc.setFontSize(13);doc.setTextColor(...INK);doc.text(pf(t),M,y);y+=2;doc.setDrawColor(200);doc.line(M,y,W-M,y);y+=6};
   const pic=(img,h)=>{ensure(h+3);doc.addImage(img,'JPEG',M,y,L,h);y+=h+3};
   const note=t=>{doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...MU);const ls=doc.splitTextToSize(pf(t),L);ensure(4.5*ls.length+2);doc.text(ls,M,y);y+=4.5*ls.length+2};
-  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.setTextColor(...INK);doc.text('Rapport énergie '+year,M,y);y+=6;
+  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.setTextColor(...INK);doc.text('Rapport énergie '+year,M,y);
+  {const mc=new Date().toLocaleDateString('fr-FR',{month:'long',year:'numeric'});doc.setFontSize(14);doc.setTextColor(...MU);doc.text(pf(mc.charAt(0).toUpperCase()+mc.slice(1)),W-M,y,{align:'right'})}
+  y+=6;
   doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(...MU);doc.text('Généré le '+new Date().toLocaleDateString('fr-FR'),M,y);y+=3;
   // --- chiffres clés : repris de l'écran
   const lines=el=>[...el.children].filter(n=>n.tagName!=='BR').map(n=>({t:pf(n.textContent.trim()),k:n.tagName==='B'?'v':n.classList.contains('delta')?(n.classList.contains('up')?'up':n.classList.contains('down')?'down':'flat'):'s'})).filter(o=>o.t);
@@ -968,7 +970,7 @@ async function rapportGeneral(){
   // --- tout en bas : jauge DJU Unique des 12 mois de l'année
   if(gimg){title('DJU : les 12 mois de '+year,L*146/760+22);pic(gimg,L*146/760);note('DJU Unique = DJU chaud - DJU froid : positif quand il fait froid (bleu), négatif quand il fait chaud (rouge).')}
   const np=doc.getNumberOfPages();for(let i=1;i<=np;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...MU);doc.text('Page '+i+'/'+np,W-M,290,{align:'right'})}
-  doc.save('rapport-energie-'+year+'.pdf');
+  doc.save('rapport-energie-'+year+'-'+new Date().toLocaleDateString('fr-FR',{month:'long'}).normalize('NFD').replace(/[\u0300-\u036f]/g,'')+'.pdf');
 }
 let dju={},djuC={},djuB={},djuCB={},djuKey='',djuYear=null;
 function buildDju(){
