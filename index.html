@@ -954,12 +954,10 @@ async function rapportGeneral(){
     return [{t:p.nom,b:true},m==null?'-':m>=12?'Terminé':m+'/12 mois',p.termine?dfr(p.termine):'-',e,eu]}),'Aucun projet à contrôler.');
   if(ps.some(p=>statutOf(p)==='fini'))note('Écart : comparaison avec les mêmes mois un an plus tôt depuis la fin du projet. Le signe - indique une consommation plus faible (gain, vert), le signe + une consommation plus forte (perte, rouge).');
   if(sk){title('Économies par projet terminé à contrôler',skH+4);ensure(skH+2);doc.addImage(sk.img,'JPEG',M+(L-skW)/2,y,skW,skH);y+=skH+3}
-  // --- nouvelle page : énergie totale par année depuis 2018, puis objectif 2030 (même page)
+  // --- dernière page : grand titre « Objectif 2030 », puis l'objectif, puis l'énergie totale par année depuis 2018
   doc.addPage();y=20;
-  title('Énergie totale par année depuis 2018 : électricité + gaz (MWh)',L*280/900+16);pic(im.ans,L*280/900);
-  note('Gain de chaque année par rapport à l’année précédente (2019 est comparée à 2018) : vert = moins consommé, rouge = plus consommé. L’année en cours (*) n’est pas comptée dans le cumul.');
+  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.setTextColor(...INK);doc.text('Objectif 2030',M,y);y+=3;doc.setDrawColor(200);doc.line(M,y,W-M,y);y+=6;
   {const B=chrBuild();chrS=B;const S=objStats(B);
-    title('Objectif 2030',60);
     if(S.err==='base')note('Pour mesurer l’économie, l’année '+REF+' doit être saisie en entier (gaz et électricité).');
     else if(S.err==='cur')note('Il faut 12 mois consécutifs complets (gaz et électricité) pour mesurer l’économie réalisée.');
     else{
@@ -980,6 +978,9 @@ async function rapportGeneral(){
         note(S.rem>0?'Reste à économiser : '+fmt(S.rem)+' MWh/an, soit environ '+fmt(S.rem/S.yrs)+' MWh/an de moins chaque année d’ici fin 2030.':'Objectif atteint : la consommation sur 12 mois est déjà sous le niveau visé pour 2030.');
         const oi=withLight(()=>cfgImg(chrCfg(B),1100,450)),oh=L*450/1100;pic(oi,oh);
         note('Barres : consommation mensuelle (électricité + gaz). Courbe noire : total sur 12 mois glissants. Droite verte : trajectoire de '+REF+' à l’objectif 2030. Losanges et ronds de la frise : événements marquants et projets terminés.')}}}
+  // --- énergie totale par année depuis 2018 : sous l'objectif 2030
+  title('Énergie totale par année depuis 2018 : électricité + gaz (MWh)',L*280/900+16);pic(im.ans,L*280/900);
+  note('Gain de chaque année par rapport à l’année précédente (2019 est comparée à 2018) : vert = moins consommé, rouge = plus consommé. L’année en cours (*) n’est pas comptée dans le cumul.');
   const np=doc.getNumberOfPages();for(let i=1;i<=np;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...MU);doc.text('Page '+i+'/'+np,W-M,290,{align:'right'})}
   doc.save('rapport-energie-'+year+'-'+new Date().toLocaleDateString('fr-FR',{month:'long'}).normalize('NFD').replace(/[\u0300-\u036f]/g,'')+'.pdf');
 }
