@@ -2744,7 +2744,7 @@ $('derP').onchange=ev=>{derP=ev.target.value;try{localStorage.setItem('derP',der
 const SYT={
   e:[['edf','⚡','Arrivée EDF','#2563eb'],['tr','🔌','Transformateur','#64748b'],['tgbt','🗄️','TGBT / tableau général','#64748b'],['gen','🛢️','Groupe électrogène','#b45309'],['ond','🔋','Onduleur','#64748b'],['tab','🔲','Tableau / départ','#64748b'],['gfr','❄️','Groupe de froid','#0ea5e9'],['bat','🏢','Bâtiment','#0f766e'],['etg','🔼','Étage','#0d9488'],['cpt','📟','Compteur','#7c3aed']],
   c:[['gaz','🔥','Arrivée gaz','#eab308'],['chf','🏭','Chaufferie','#dc2626'],['chd','♨️','Chaudière','#dc2626'],['pac','♻️','Pompe à chaleur','#0891b2'],['rdc','〰️','Réseau de chaleur','#ea580c'],['ss','🌡️','Sous-station','#ea580c'],['gfr','❄️','Groupe de froid','#0ea5e9'],['bat','🏢','Bâtiment','#0f766e'],['etg','🔼','Étage','#0d9488'],['cpt','📟','Compteur','#7c3aed']]};
-const synOpen=new Set(),synTc=new Set(); /* synTc : TGBT repliés */
+const synOpen=new Set(),synTo=new Set(); /* synOpen : bâtiments dépliés ; synTo : TGBT / sous-stations dépliés (tout est replié par défaut, et à chaque retour sur la page) */
 const colMode=()=>{const D=synoD[derTab];return !!(D&&D.cols&&D.cols.length)};
 let derTab='e';try{if(localStorage.getItem('synEn')==='c')derTab='c'}catch(e){}let synPart=false,synRaw=null,synRecN=0,synoD={e:{nodes:{},links:{}},c:{nodes:{},links:{}}},synSel=null,synLink=null,synLinkP=null,synDrag=null,synKey='';const SYCT=['tgbt','tab','chf','ss'],SYSIMPLE=['bat','etg'],SYCHILD=['tgbt','tab','chf','ss','etg','gen','ond'];let synV='t';try{synV=localStorage.getItem('synV')||'t'}catch(e){}
 const synRO=()=>document.body.classList.contains('out')||!!(synoD[derTab]&&synoD[derTab].lock);
@@ -2824,8 +2824,8 @@ function renderSyno(){
     let tg='';if(n.t==='bat'){const ts=synTgbtSum(D,id,by);if(ts){val='';
       const dl=ts.hp?derDelta({prev:ts.p,base:ts.b,diff:ts.b-ts.p,pct:ts.p?(ts.b-ts.p)/ts.p*100:null,tol:ts.tol},fE,''):'';
       tg=`<div class="syv" style="margin:2px 0 4px" title="${esc((v==='c'?'Total des sous-stations':'Total des TGBT')+(ts.parts.length>1?' : '+ts.parts.map(q=>q.nom+' '+(q.ok?fE(q.cur):'—')).join(' + '):'')+(ts.k<ts.n?' ('+ts.k+'/'+ts.n+' départs)':'')+(ts.hp?' · vs '+derCLab():derC!=='n'?' · pas de comparaison':''))}"><b style="font-size:1.05rem">${fE(ts.t)}</b>${dl?` <span style="font-size:1.05rem">${dl}</span>`:''}</div>`}}
-    const ct=SYCT.includes(n.t),deps=n.deps||{},tcl=ct&&synTc.has(id);
-    let tsum='';if(tcl){let t=0,k=0;const ox=n.c?synCv(by,n.c):null;if(ox!=null){t=ox;k=1}else Object.values(deps).forEach(d=>{const x=d.c?synCv(by,d.c):null;if(x!=null){t+=x;k++}});if(k)tsum=`<div class="syv"><b>${fE(t)}</b></div>`}
+    const ct=SYCT.includes(n.t),deps=n.deps||{},tcl=ct&&!synTo.has(id);
+    let tsum='';if(tcl&&!val){let t=0,k=0;const ox=n.c?synCv(by,n.c):null;if(ox!=null){t=ox;k=1}else Object.values(deps).forEach(d=>{const x=d.c?synCv(by,d.c):null;if(x!=null){t+=x;k++}});if(k)tsum=`<div class="syv"><b>${fE(t)}</b></div>`}
     const rows=ct&&!tcl?`<div class="sydeps">${Object.entries(deps).map(([did,d])=>{const dc=d.c?by[d.c]:null,dv=dc?derDisp(dc.key,dc.aid,dc.unit,false):'';
       return `<div class="sydep" data-did="${did}"><span class="sdn" title="${esc(d.nom||'')}">${esc(d.nom||(dc?dc.nom:'Départ'))}</span><span class="sdv">${dv}</span>${derC==='d'&&dc?`<button type="button" class="dwb" data-dw="${esc(d.c)}" data-t="${esc(d.nom||dc.nom)}" title="Analyse météo détaillée">📊</button>`:''}<button type="button" class="edit-only sp${synLink===id&&synLinkP===did?' on':''}" data-sp="${did}" title="Relier ce départ à un autre élément">⇢</button><button type="button" class="edit-only" data-rd="${did}" title="Renommer ce départ">✎</button><button type="button" class="edit-only" data-xd="${did}" title="Supprimer ce départ">✕</button></div>`}).join('')||'<small>Aucun départ : sélectionnez ce bloc puis « + Ajouter un départ ».</small>'}</div>`:'';
     const fr=n.t==='bat',kids=kidsOf(id),kh=kids.map(k=>html1(k,true)).join(''),cl=fr&&!synOpen.has(id);
@@ -2942,7 +2942,7 @@ function synAdd(t,nom,x,y,c){const id=uid(),n={t,nom:nom||'',x:Math.round(x),y:M
   $('syEn').onchange=ev=>{derTab=ev.target.value==='c'?'c':'e';try{localStorage.setItem('synEn',derTab)}catch(e){}synSel=null;synLink=null;synLinkP=null;
     $('derVb').hidden=true;$('derVs').hidden=false;$('syVueL').hidden=false;synKey='';renderSyno()};
   const synParent=()=>{const D=synoD[derTab],n=D.nodes[synSel];if(!n)return null;if(n.t==='bat')return synSel;return n.parent&&D.nodes[n.parent]?n.parent:null};
-  const synAddChild=(t,nom,pid,c)=>{synOpen.add(pid);const id=uid(),n={t,nom:nom||'',parent:pid,o:Date.now()};if(c)n.c=c;synoD[derTab].nodes[id]=n;return id};
+  const synAddChild=(t,nom,pid,c)=>{synOpen.add(pid);const id=uid(),n={t,nom:nom||'',parent:pid,o:Date.now()};if(c)n.c=c;if(SYCT.includes(t))synTo.add(id);synoD[derTab].nodes[id]=n;return id};
   $('syAdd').onclick=()=>{const v=derTab,t=$('syType').value,cv=$('syCanvas');
     if(SYCHILD.includes(t)){const pid=synParent();if(!pid){$('syHint').textContent='Sélectionnez d’abord un bâtiment (clic dessus) : ce bloc se place à l’intérieur du bâtiment.';return}
       const id=synAddChild(t,'',pid);synSel=id;synKey='';renderSyno();synSave({[v]:{nodes:{[id]:synoD[v].nodes[id]}}});return}
@@ -2958,7 +2958,7 @@ function synAdd(t,nom,x,y,c){const id=uid(),n={t,nom:nom||'',x:Math.round(x),y:M
   $('syVue').onchange=ev=>{synV=ev.target.value;try{localStorage.setItem('synV',synV)}catch(e){}synKey='';renderSyno()};
   $('syEtgAdd').onclick=()=>{const v=derTab,b=synoD[v].nodes[synSel];if(!b||b.t!=='bat')return;const key=$('syEtgCpt').value,c=derCounters().find(x=>x.key===key),nom=$('syEtgNom').value.trim()||(c?c.nom:'');if(!nom)return;
     const id=synAddChild('etg',nom,synSel,key);$('syEtgNom').value='';synKey='';renderSyno();synSave({[v]:{nodes:{[id]:synoD[v].nodes[id]}}})};
-  $('syDepAdd').onclick=()=>{const v=derTab,n=synoD[v].nodes[synSel];if(!n)return;const key=$('syDepCpt').value,c=derCounters().find(x=>x.key===key),nom=$('syDepNom').value.trim()||(c?c.nom:'');
+  $('syDepAdd').onclick=()=>{const v=derTab,n=synoD[v].nodes[synSel];if(!n)return;synTo.add(synSel);const key=$('syDepCpt').value,c=derCounters().find(x=>x.key===key),nom=$('syDepNom').value.trim()||(c?c.nom:'');
     if(!nom)return;const did=uid(),dep={nom};if(key)dep.c=key;(n.deps=n.deps||{})[did]=dep;$('syDepNom').value='';synKey='';renderSyno();synSave({[v]:{nodes:{[synSel]:{deps:{[did]:dep}}}}})};
   $('syLink').onclick=()=>{if(synSel){synLink=synSel;renderSyno()}};
   $('syDel').onclick=()=>{const v=derTab,id=synSel;if(!id)return;const D=synoD[v],del=[id,...Object.keys(D.nodes).filter(k=>D.nodes[k].parent===id)];
@@ -2975,7 +2975,7 @@ function synAdd(t,nom,x,y,c){const id=uid(),n={t,nom:nom||'',x:Math.round(x),y:M
     if(!ev.target.closest('.synode')&&!ev.target.closest('.sych,.sycr')&&!synDrag&&(synSel||synLink)){synSel=null;synLink=null;synLinkP=null;renderSyno()}});
   nodes.addEventListener('pointerdown',ev=>{const e=ev.target.closest('.synode');if(!e)return;const id=e.dataset.id,v=derTab;
     if(synLink){if(id!==synLink&&!synRO()){const dup=Object.values(synoD[v].links).some(l=>l.a===synLink&&l.b===id&&(l.p||null)===(synLinkP||null));if(!dup){const lid=uid(),L={a:synLink,b:id};if(synLinkP)L.p=synLinkP;synoD[v].links[lid]=L;synSave({[v]:{links:{[lid]:L}}})}}synLink=null;synLinkP=null;synKey='';renderSyno();return}
-    const tgb=ev.target.closest('.syt');if(tgb){ev.preventDefault();const i0=tgb.dataset.tg,S=tgb.dataset.tc?synTc:synOpen;S.has(i0)?S.delete(i0):S.add(i0);synKey='';renderSyno();return}
+    const tgb=ev.target.closest('.syt');if(tgb){ev.preventDefault();const i0=tgb.dataset.tg,S=tgb.dataset.tc?synTo:synOpen;S.has(i0)?S.delete(i0):S.add(i0);synKey='';renderSyno();return}
     if(ev.target.closest('select'))return;
     if(ev.target.closest('.syrz')){if(synRO())return;ev.preventDefault();synDrag={id,e,resize:true,x:ev.clientX,y:ev.clientY,w:e.offsetWidth,h:e.offsetHeight,mw:(()=>{const sy=e.querySelector(':scope>.syin');return Math.max(176,e.offsetWidth-(sy?sy.clientWidth-(parseInt(sy.style.minWidth)||0):0))})(),moved:false};e.setPointerCapture(ev.pointerId);return}
     const btn=ev.target.closest('button');
@@ -3065,7 +3065,7 @@ function renderTest(){
 ['tChaud','tFroid','tElec'].forEach(id=>$(id).addEventListener('change',()=>{$('tMsg').textContent='Choix non enregistré.';renderTest()}));
 $('tName').addEventListener('input',()=>{$('tMsg').textContent='Modifications non enregistrées.'});
 $('tSave').addEventListener('click',()=>{const o={nom:$('tName').value.trim(),chaud:$('tChaud').value,froid:$('tFroid').value,elec:$('tElec').value};testCfg={...testCfg,...o};setDoc(doc(db,'releves','_test'),o,{merge:true}).then(()=>{$('tMsg').textContent='Projet enregistré.'}).catch(refus)});
-function route(){const h=location.hash;document.querySelector('main').classList.toggle('wide',h==='#derives');const r=h==='#releves'||h==='#compteurs',pj=h==='#projets',te=h==='#test',dj=h==='#dju',ch=h==='#chronologie',dv=h==='#derives';$('vDash').hidden=r||pj||te||dj||ch||dv;$('vTest').hidden=!te;if(te)renderTest();if(dv&&$('vDer').hidden)synOpen.clear();$('vDer').hidden=!dv;if(dv)renderDer();$('vChr').hidden=!ch;$('vDju').hidden=!dj;$('vRel').hidden=!r;$('vProj').hidden=!pj;document.querySelector('main').classList.toggle('wide',!(r||pj||te));window.scrollTo(0,0);Object.values(charts).forEach(c=>c.resize());rsz();Object.values(cptCharts).forEach(c=>c.resize())}
+function route(){const h=location.hash;document.querySelector('main').classList.toggle('wide',h==='#derives');const r=h==='#releves'||h==='#compteurs',pj=h==='#projets',te=h==='#test',dj=h==='#dju',ch=h==='#chronologie',dv=h==='#derives';$('vDash').hidden=r||pj||te||dj||ch||dv;$('vTest').hidden=!te;if(te)renderTest();if(dv&&$('vDer').hidden){synOpen.clear();synTo.clear();synKey=''}$('vDer').hidden=!dv;if(dv)renderDer();$('vChr').hidden=!ch;$('vDju').hidden=!dj;$('vRel').hidden=!r;$('vProj').hidden=!pj;document.querySelector('main').classList.toggle('wide',!(r||pj||te));window.scrollTo(0,0);Object.values(charts).forEach(c=>c.resize());rsz();Object.values(cptCharts).forEach(c=>c.resize())}
 window.addEventListener('hashchange',route);
 safe(render,'démarrage');safe(route,'navigation');
 auth.languageCode='fr';
