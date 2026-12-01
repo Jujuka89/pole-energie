@@ -662,19 +662,26 @@ function cumul(y){const e=val(y,'e'),g=val(y,'g');let le=-1,lg=-1,lt=-1;
 const cumulPlugin={id:'ecart',afterDatasetsDraw(ch){
   const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue(n).trim(),ctx=ch.ctx,ds=ch.data.datasets;
   ctx.save();ctx.font='700 10.5px "Segoe UI",system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
+  /* mois en cours (pas fini) : pourcentage au jour le jour (mêmes jours l'an dernier) et non contre la fin du mois ; il clignote */
+  const now=new Date(),cm=year===now.getFullYear()?now.getMonth():-1,ae=cm>=0?dayAdj('e'):null,ag=cm>=0?dayAdj('g'):null;ch.$live=false;
+  const adj1=k=>{const d=k==='e'?ae:ag;return d?[(d.cE-(val(year,k)[cm]||0))/1000,(d.pE-(val(year-1,k)[cm]||0))/1000]:[0,0]};
+  const adjOf=ci=>{if(cm<0)return null;if(ci===3)return ae?adj1('e'):null;if(ci===4)return ag?adj1('g'):null;if(!ae&&!ag)return null;const x=adj1('e'),y=adj1('g');return[x[0]+y[0],x[1]+y[1]]};
   for(let i=0;i<12;i++){
     const items=[];
     [[5,0],[4,2],[3,1]].forEach(([ci,pi])=>{
-      const cv=ds[ci].data[i],pv=ds[pi].data[i];if(cv==null||pv==null||!pv)return;
+      let cv=ds[ci].data[i],pv=ds[pi].data[i],live=false;if(cv==null||pv==null||!pv)return;
+      if(i===cm){const a=adjOf(ci);if(a){cv+=a[0];pv+=a[1];live=true;if(!pv)return}}
       const q=Math.round((cv-pv)/pv*1000)/10,pt=ch.getDatasetMeta(ci).data[i];if(!pt)return;
-      items.push({x:pt.x,y:pt.y-7,c:col(q>0?'--bad':q<0?'--ok':'--mute'),t:(q>0?'+':q<0?'-':'')+fmt(Math.abs(q),1)+' %'});
+      if(live&&ch===charts.cC)ch.$live=true;
+      items.push({x:pt.x,y:pt.y-7,live:live&&ch===charts.cC,c:col(q>0?'--bad':q<0?'--ok':'--mute'),t:(q>0?'+':q<0?'-':'')+fmt(Math.abs(q),1)+' %'});
     });
     items.sort((a,b)=>a.y-b.y);
     for(let k=items.length-2;k>=0;k--)if(items[k+1].y-items[k].y<13)items[k].y=items[k+1].y-13;
-    items.forEach(o=>{ctx.lineWidth=3;ctx.strokeStyle=col('--card');ctx.strokeText(o.t,o.x,o.y);ctx.fillStyle=o.c;ctx.fillText(o.t,o.x,o.y)});
+    items.forEach(o=>{ctx.globalAlpha=o.live&&!cumBlink?.25:1;ctx.lineWidth=3;ctx.strokeStyle=col('--card');ctx.strokeText(o.t,o.x,o.y);ctx.fillStyle=o.c;ctx.fillText(o.t,o.x,o.y);ctx.globalAlpha=1});
   }
   ctx.restore();
 }};
+let cumBlink=true;setInterval(()=>{const c=charts.cC;if(c&&c.$live!==false){cumBlink=!cumBlink;try{c.draw()}catch(e){}}},600);
 let cumShow=false;try{cumShow=localStorage.getItem('cumLanes')==='1'}catch(e){}
 const cumulLanes={id:'cumulLanes',afterDraw(ch){
   if(!cumShow){ch.$hits=[];return}
@@ -701,7 +708,7 @@ function cumulCfg(){
     {label:'Gaz '+year,data:c.map(o=>o&&o.g),borderColor:col('--gaz'),backgroundColor:col('--gaz'),borderWidth:2,pointRadius:2},
     {label:'Total '+year,data:c.map(o=>o&&o.t),borderColor:col('--ink'),backgroundColor:col('--ink'),borderWidth:3,pointRadius:3}];
   return{type:'line',data:{labels:MOIS,datasets:ds},plugins:[cumulPlugin,cumulToday,cumulLanes],options:{maintainAspectRatio:false,layout:{padding:{right:24,top:16,bottom:cumShow?116:8}},interaction:{mode:'index',intersect:false},
-    plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>`${c.dataset.label} : ${fmt(c.parsed.y)} MWh`}}},
+    plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>`${c.dataset.label} : ${fmt(c.parsed.y)} MWh`,footer:it=>{const n=new Date();return year===n.getFullYear()&&it.length&&it[0].dataIndex===n.getMonth()?'Mois en cours : pourcentage clignotant = mêmes jours que l’an dernier':''}}}},
     scales:{x:{ticks:{color:txt},grid:{display:false}},y:{beginAtZero:true,title:{display:true,text:'MWh',color:txt},ticks:{color:txt},grid:{display:false}}}}};
 }
 function cumApply(){
