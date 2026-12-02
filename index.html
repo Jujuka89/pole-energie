@@ -2175,7 +2175,7 @@ function mtExpect(M,from,to,excl,ck){
   const f=mtFit(M,excl,ck);if(!f)return null;
   let dj=null;if(f.x){dj=mtDju(from,to,f.x==='ch');if(dj==null)return null}
   const exp=f.a*days+f.b*(dj||0);if(!(exp>0))return null;
-  const tol=Math.min(.6,Math.max(f.low?.2:.08,1.5*f.sig*Math.sqrt(30/days)));
+  const tol=Math.min(.25,Math.max(f.low?.2:.08,1.5*f.sig*Math.min(1.5,Math.sqrt(30/days))));
   return{exp,tol,f,days,dj,from,to}}
 function meteoPeriod(c,from,to){
   const ck='P|'+c.key+from+to;if(meteoCache.has(ck))return meteoCache.get(ck);
