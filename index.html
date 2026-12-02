@@ -1298,25 +1298,34 @@ function gazM3Tile(){tileEnergy($('tileGazM3'),'🔥','Gaz','m³',gazKey())}
 function elecTile(){tileEnergy($('tileElec'),'⚡','Électricité','',keyOk(tuiles.elec)?tuiles.elec:'e')}
 function tilesDecor(){document.querySelectorAll('#tiles .tile[data-t]').forEach(t=>{if(!t.querySelector('.tedit'))t.insertAdjacentHTML('beforeend','<button type="button" class="tedit edit-only" title="Choisir le compteur utilisé par cette case">✎</button>')})}
 /* Case « Dérives météo » (page 1) : mêmes compteurs que la synthèse du haut du synoptique, calculés sur l'ANNÉE sélectionnée (liste déroulante « Année affichée ») et comparés à l'attendu selon les DJU */
-function meteoWith(fn){const p0=derP,c0=derC;derP='y'+year;derC='d';try{return fn()}finally{derP=p0;derC=c0}}
+/* mode de la case : 's' = saison de chauffe en cours (du 1er octobre jusqu'au dernier relevé), 'a' = année entière */
+let meteoMode='s';try{meteoMode=localStorage.getItem('meteoMode')==='a'?'a':'s'}catch(e){}
+function meteoRange(c){const from=year+'-10-01',cap=(year+1)+'-04-30',m=c.aid&&autoMap[c.aid]?Object.keys(autoMap[c.aid]).sort():[];let to=null;
+  if(m.length>1)to=m[m.length-1];
+  else{const mo=Object.keys(derSeries(c.key,c.aid).mon).filter(k=>k>=from.slice(0,7)&&k<=cap.slice(0,7)).sort();if(mo.length)to=mtEnd(mo[mo.length-1])}
+  if(to&&to>cap)to=cap;return to&&to>=from?[from,to]:null}
+function meteoSetRange(c){if(meteoMode==='a')return;const r=meteoRange(c);derCf=r?r[0]:'';derCt=r?r[1]:''}
+function meteoWith(fn){const p0=derP,c0=derC,f0=derCf,t0=derCt;derC='d';derP=meteoMode==='a'?'y'+year:'c';try{return fn()}finally{derP=p0;derC=c0;derCf=f0;derCt=t0}}
 let meteoMoreOpen=false;
 function meteoTile(){const el=$('tileMeteo');if(!el)return;
   const {rows,nno}=meteoWith(()=>{
     const by=Object.fromEntries(derCounters().map(c=>[c.key,c])),ks=new Set(),rows=[];let nno=0;
     Object.values(derDeps||{}).forEach(a=>(a||[]).forEach(d=>d&&d.c&&ks.add(d.c)));
     Object.values(synoD||{}).forEach(D=>{if(D&&D.nodes)Object.values(D.nodes).forEach(n=>{if(n.c)ks.add(n.c);Object.values(n.deps||{}).forEach(d=>d&&d.c&&ks.add(d.c))})});
-    ks.forEach(k=>{const c=by[k];if(!c||derFac(c)==null)return;const m=derMeasure(c);if(!m)return;if(!m.mt){nno++;return}
+    ks.forEach(k=>{const c=by[k];if(!c||derFac(c)==null)return;meteoSetRange(c);const m=derMeasure(c);if(!m)return;if(!m.mt){nno++;return}
       const pct=(m.cur-m.prev)/m.prev;rows.push({c,pct,v:mtVerdict(pct,m.tol),d:(m.cur-m.prev)*derFac(c)})});
     return{rows,nno}});
   const bad=rows.filter(r=>r.v.lv>0).sort((a,b)=>b.d-a.d),low=rows.filter(r=>r.v.lv<0),pl=rows.length>1?'s':'';
   const chip=r=>`<button type="button" class="chip" data-dww="${esc(r.c.key)}" data-nm="${esc(r.c.nom)}" title="Ouvrir l’analyse détaillée">${r.v.ic} ${esc(r.c.nom)} <b style="color:${r.v.col}">${r.pct>0?'+':'−'}${fmt(Math.abs(r.pct)*100,0)} %</b> <small>(${r.d>0?'+':'−'}${fE(Math.abs(r.d))})</small></button>`;
-  el.innerHTML=`<span class="tt">🌡️ Dérives météo · ${year}</span>`+
+  const per=meteoMode==='a'?String(year):'saison '+year+'-'+String(year+1).slice(2),perTx=meteoMode==='a'?'l’année '+year:'la saison de chauffe '+year+'-'+String(year+1).slice(2)+' (depuis le 1ᵉʳ octobre)';
+  el.innerHTML=`<span class="tt">🌡️ Dérives météo · ${per} <select class="mtmode" title="Période analysée" style="font-size:.75rem;margin-left:6px"><option value="s"${meteoMode==='s'?' selected':''}>Depuis le 1ᵉʳ oct.</option><option value="a"${meteoMode==='a'?' selected':''}>Année ${year}</option></select></span>`+
     (rows.length?`<span class="ts">${rows.length} compteur${pl} analysé${pl} : <b style="color:${bad.length?'#b91c1c':'inherit'}">${bad.length} au-dessus de la normale</b> · ${low.length} en dessous · ${rows.length-bad.length-low.length} normaux${nno?` · ${nno} sans historique suffisant`:''}</span>`+
-      (bad.length?`<div class="chips">${bad.slice(0,3).map(chip).join('')}</div>`+(bad.length>3?`<details class="mtmore"${meteoMoreOpen?' open':''}><summary class="ts">+ ${bad.length-3} autre${bad.length-3>1?'s':''} dérive${bad.length-3>1?'s':''}</summary><div class="chips" style="margin-top:6px">${bad.slice(3).map(chip).join('')}</div></details>`:''):'<span class="ts" style="color:#15803d;font-weight:700">✅ Rien d’anormal pour la météo de '+year+'.</span>'):
-      '<span class="ts">Aucun compteur analysable pour '+year+' : il faut des relevés et les DJU correspondants.</span>')+
+      (bad.length?`<div class="chips">${bad.slice(0,3).map(chip).join('')}</div>`+(bad.length>3?`<details class="mtmore"${meteoMoreOpen?' open':''}><summary class="ts">+ ${bad.length-3} autre${bad.length-3>1?'s':''} dérive${bad.length-3>1?'s':''}</summary><div class="chips" style="margin-top:6px">${bad.slice(3).map(chip).join('')}</div></details>`:''):'<span class="ts" style="color:#15803d;font-weight:700">✅ Rien d’anormal pour la météo depuis '+(meteoMode==='a'?'le 1ᵉʳ janvier '+year:'le 1ᵉʳ octobre '+year)+'.</span>'):
+      '<span class="ts">Aucun compteur analysable pour '+perTx+' : il faut des relevés et les DJU correspondants.</span>')+
     '<a class="ts" href="#derives" style="margin-top:auto;font-weight:700">Voir le synoptique →</a>'}
 $('tileMeteo').addEventListener('toggle',ev=>{if(ev.target.classList&&ev.target.classList.contains('mtmore'))meteoMoreOpen=ev.target.open},true);
-$('tileMeteo').addEventListener('click',ev=>{if(ev.target.closest('.mtmore summary')){ev.stopPropagation();return}const b=ev.target.closest('[data-dww]');if(!b)return;ev.stopPropagation();ev.preventDefault();meteoWith(()=>mtOpen([b.dataset.dww],b.dataset.nm||''))});
+$('tileMeteo').addEventListener('click',ev=>{if(ev.target.closest('.mtmore summary,.mtmode')){ev.stopPropagation();return}const b=ev.target.closest('[data-dww]');if(!b)return;ev.stopPropagation();ev.preventDefault();meteoWith(()=>{const c=derCounters().find(x=>x.key===b.dataset.dww);if(c)meteoSetRange(c);mtOpen([b.dataset.dww],b.dataset.nm||'')})});
+$('tileMeteo').addEventListener('change',ev=>{const sl=ev.target.closest&&ev.target.closest('.mtmode');if(!sl)return;ev.stopPropagation();meteoMode=sl.value==='a'?'a':'s';try{localStorage.setItem('meteoMode',meteoMode)}catch(e){}meteoTile()});
 function tilesRefresh(){safe(djuMerge,'DJU');safe(gazM3Tile,'case gaz');safe(elecTile,'case électricité');safe(djuTile,'case DJU');safe(meteoTile,'case météo');safe(tilesDecor,'cases');safe(tilesDecor,'cases');safe(renderDju,'DJU')}
 function goCounter(key){if(!key)return;let en,sel;
   if(key==='e'){en='e';sel='#rowE'}else if(key==='g'){en='g';sel='#rowG'}
