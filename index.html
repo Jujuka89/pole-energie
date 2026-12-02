@@ -1299,13 +1299,14 @@ function elecTile(){tileEnergy($('tileElec'),'⚡','Électricité','',keyOk(tuil
 function tilesDecor(){document.querySelectorAll('#tiles .tile[data-t]').forEach(t=>{if(!t.querySelector('.tedit'))t.insertAdjacentHTML('beforeend','<button type="button" class="tedit edit-only" title="Choisir le compteur utilisé par cette case">✎</button>')})}
 /* Case « Dérives météo » (page 1) : mêmes compteurs que la synthèse du haut du synoptique, calculés sur l'ANNÉE sélectionnée (liste déroulante « Année affichée ») et comparés à l'attendu selon les DJU */
 /* mode de la case : 's' = saison de chauffe en cours (du 1er octobre jusqu'au dernier relevé), 'a' = année entière */
+let meteoIn=false;
 let meteoMode='s';try{meteoMode=localStorage.getItem('meteoMode')==='a'?'a':'s'}catch(e){}
 function meteoRange(c){const from=year+'-10-01',cap=(year+1)+'-04-30',m=c.aid&&autoMap[c.aid]?Object.keys(autoMap[c.aid]).sort():[];let to=null;
   if(m.length>1)to=m[m.length-1];
   else{const mo=Object.keys(derSeries(c.key,c.aid).mon).filter(k=>k>=from.slice(0,7)&&k<=cap.slice(0,7)).sort();if(mo.length)to=mtEnd(mo[mo.length-1])}
   if(to&&to>cap)to=cap;return to&&to>=from?[from,to]:null}
 function meteoSetRange(c){if(meteoMode==='a')return;const r=meteoRange(c);derCf=r?r[0]:'';derCt=r?r[1]:''}
-function meteoWith(fn){const p0=derP,c0=derC,f0=derCf,t0=derCt;derC='d';derP=meteoMode==='a'?'y'+year:'c';try{return fn()}finally{derP=p0;derC=c0;derCf=f0;derCt=t0}}
+function meteoWith(fn){const p0=derP,c0=derC,f0=derCf,t0=derCt,i0=meteoIn;meteoIn=true;derC='d';derP=meteoMode==='a'?'y'+year:'c';try{return fn()}finally{derP=p0;derC=c0;derCf=f0;derCt=t0;meteoIn=i0}}
 let meteoMoreOpen=false;
 function meteoTile(){const el=$('tileMeteo');if(!el)return;
   const {rows,nno}=meteoWith(()=>{
@@ -1313,7 +1314,7 @@ function meteoTile(){const el=$('tileMeteo');if(!el)return;
     Object.values(derDeps||{}).forEach(a=>(a||[]).forEach(d=>d&&d.c&&ks.add(d.c)));
     Object.values(synoD||{}).forEach(D=>{if(D&&D.nodes)Object.values(D.nodes).forEach(n=>{if(n.c)ks.add(n.c);Object.values(n.deps||{}).forEach(d=>d&&d.c&&ks.add(d.c))})});
     ks.forEach(k=>{const c=by[k];if(!c||derFac(c)==null)return;meteoSetRange(c);const m=derMeasure(c);if(!m)return;if(!m.mt){nno++;return}
-      const pct=(m.cur-m.prev)/m.prev;rows.push({c,pct,v:mtVerdict(pct,m.tol),d:(m.cur-m.prev)*derFac(c)})});
+      const bs=m.base!=null?m.base:m.cur,pct=(bs-m.prev)/m.prev;rows.push({c,pct,v:mtVerdict(pct,m.tol),d:(bs-m.prev)*derFac(c)})});
     return{rows,nno}});
   const red=rows.filter(r=>r.v.lv>=2).sort((a,b)=>b.d-a.d),org=rows.filter(r=>r.v.lv===1).sort((a,b)=>b.d-a.d),bad=[...red,...org],low=rows.filter(r=>r.v.lv<0),pl=rows.length>1?'s':'';
   const chip=r=>`<button type="button" class="chip" data-dww="${esc(r.c.key)}" data-nm="${esc(r.c.nom)}" title="Ouvrir l’analyse détaillée">${r.v.ic} ${esc(r.c.nom)} <b style="color:${r.v.col}">${r.pct>0?'+':'−'}${fmt(Math.abs(r.pct)*100,0)} %</b> <small>(${r.d>0?'+':'−'}${fE(Math.abs(r.d))})</small></button>`;
@@ -2235,11 +2236,11 @@ function mtSumRender(){const el=$('mtSum');if(!el)return;
   const D=synoD[derTab];if(D)Object.values(D.nodes).forEach(n=>{if(n.c)ks.add(n.c);Object.values(n.deps||{}).forEach(d=>d&&d.c&&ks.add(d.c))});
   const rows=[];let nno=0;
   ks.forEach(k=>{const c=by[k];if(!c||derFac(c)==null)return;const m=derMeasure(c);if(!m)return;if(!m.mt){nno++;return}
-    const pct=(m.cur-m.prev)/m.prev;rows.push({c,pct,v:mtVerdict(pct,m.tol),d:(m.cur-m.prev)*derFac(c)})});
+    const bs=m.base!=null?m.base:m.cur,pct=(bs-m.prev)/m.prev;rows.push({c,pct,v:mtVerdict(pct,m.tol),d:(bs-m.prev)*derFac(c)})});
   const bad=rows.filter(r=>r.v.lv>0).sort((a,b)=>b.d-a.d),low=rows.filter(r=>r.v.lv<0);
   const chip=r=>`<button type="button" class="chip" data-dw="${esc(r.c.key)}" data-t="${esc(r.c.nom)}" title="Ouvrir l’analyse détaillée">${r.v.ic} ${esc(r.c.nom)} <b style="color:${r.v.col}">${r.pct>0?'+':'−'}${fmt(Math.abs(r.pct)*100,0)} %</b> <small>(${r.d>0?'+':'−'}${fE(Math.abs(r.d))})</small></button>`;
   el.hidden=false;
-  el.innerHTML=`<div>🌡️ <b>Analyse météo</b> — consommation réelle comparée à ce que chaque compteur consomme <i>d’habitude pour les DJU de la période</i> (apprentissage sur tout son historique depuis son premier relevé).</div>`+
+  el.innerHTML=`<div>🌡️ <b>Analyse météo</b> — consommation réelle comparée à ce que chaque compteur consomme <i>d’habitude pour les DJU de la période</i> (apprentissage sur tout son historique depuis son premier relevé).${derP[0]==='y'?' <b>Pourcentages calculés sur les 7 derniers jours relevés</b> (la consommation affichée reste celle de l’année).':''}</div>`+
     (rows.length?`<div style="margin-top:4px">${rows.length} compteur${rows.length>1?'s':''} analysé${rows.length>1?'s':''} : <b style="color:${bad.length?'#b91c1c':'inherit'}">${bad.length} au-dessus de la normale</b> · ${low.length} en dessous · ${rows.length-bad.length-low.length} normaux${nno?` · ${nno} sans historique suffisant (relevés ou DJU manquants)`:''}</div>`+
       (bad.length?`<div class="chips">${bad.slice(0,10).map(chip).join('')}</div>`:'<div style="margin-top:4px;color:#15803d">✅ Rien d’anormal pour la météo de la période.</div>'):
       `<div style="margin-top:4px">Aucun compteur analysable pour cette période : il faut des relevés d’index et les DJU correspondants.</div>`)+
@@ -2308,9 +2309,14 @@ function derCounters(){
   Object.keys(autoMap).filter(id=>!sec.has(id)).forEach(id=>L.push({key:'a:'+id,nom:autoNames[id]||id,g:'Compteurs automatiques',aid:id,unit:'',ic:'📟'}));
   return L}
 function derFac(c){if(c.key==='e'||c.key==='g'||c.key[0]==='a')return 1;const u=(c.unit||'').toLowerCase();return u==='kwh'?1:u==='mwh'?1000:null}
+/* écart météo des 7 derniers jours relevés (compteurs à relevé quotidien) : réel, attendu selon les DJU, tolérance */
+function meteoWeek(c){
+  const m=c.aid&&autoMap[c.aid]?Object.keys(autoMap[c.aid]).sort():[];if(m.length<2)return null;
+  const to=m[m.length-1],from=dAdd(to,-6),cons=rangeCons(c.key,c.aid,from,to);if(cons==null)return null;
+  const w=meteoPeriod(c,from,to);return w?{cons,exp:w.exp,tol:w.tol,mt:w,from,to}:null}
 function derMeasure(c){
   if(derP[0]==='y'){const r=derYearCmp(derSeries(c.key,c.aid),+derP.slice(1));if(!r)return null;
-    if(derC==='n')return{cur:r.cur};if(derC==='d'){const w=meteoYear(c,+derP.slice(1));return w?{cur:r.cur,base:r.cur,prev:w.exp,tol:w.tol,mt:w}:{cur:r.cur}}if(derC==='p'||derC==='y')return r.prev!=null?{cur:r.cur,base:r.base,prev:r.prev}:{cur:r.cur};
+    if(derC==='n')return{cur:r.cur};if(derC==='d'){if(!meteoIn){const k=meteoWeek(c);return k?{cur:r.cur,base:k.cons,prev:k.exp,tol:k.tol,mt:k.mt,wk:k}:{cur:r.cur}}const w=meteoYear(c,+derP.slice(1));return w?{cur:r.cur,base:r.cur,prev:w.exp,tol:w.tol,mt:w}:{cur:r.cur}}if(derC==='p'||derC==='y')return r.prev!=null?{cur:r.cur,base:r.base,prev:r.prev}:{cur:r.cur};
     const p=rangeCons(c.key,c.aid,derPf,derPt);return p!=null?{cur:r.cur,base:r.cur,prev:p}:{cur:r.cur}}
   let cur,from,to;
   if(derP==='c'){from=derCf;to=derCt;cur=rangeCons(c.key,c.aid,from,to);if(cur==null)return null}
@@ -2791,7 +2797,7 @@ function derDisp(key,aid,unit,card){
     if(!r)return card?`<span class="big">—</span><span class="det">Aucun relevé en ${Y}</span>`:'<small>—</small>';
     if(!card)return `<b>${fv(r.cur)}${un?' '+esc(un):''}</b>${pv?' '+derDelta(derRel(pv),fv,un):''}`;
     const mois=r.annual?'total annuel':r.n+' mois ('+MOIS[+r.first.slice(5)-1].toLowerCase()+(r.n>1?' → '+MOIS[+r.last.slice(5)-1].toLowerCase():'')+')';
-    return `<span class="big">${fv(r.cur)} ${un}</span><span class="det">Année ${Y} · ${mois}</span>`+(pv?`<span class="det">${(derC==='c'||derC==='d')?esc(derCLab()):(Y-1)+(r.same?' sur les mêmes mois':'')} : ${fv(pv.prev)} ${un}</span><span class="det">${derDelta(derRel(pv),fv,un)}</span>`:derC==='n'?'':`<span class="det">${derC==='d'?'Historique météo insuffisant':'Pas de relevé comparable'+(derC==='c'?'':' en '+(Y-1))}</span>`)}
+    return `<span class="big">${fv(r.cur)} ${un}</span><span class="det">Année ${Y} · ${mois}</span>`+(pv?`<span class="det">${pv.wk?'7 derniers jours ('+esc(dfr(pv.wk.from))+' → '+esc(dfr(pv.wk.to))+') · attendu selon la météo':(derC==='c'||derC==='d')?esc(derCLab()):(Y-1)+(r.same?' sur les mêmes mois':'')} : ${fv(pv.prev)} ${un}${pv.wk?' (réel '+fv(pv.base)+' '+un+')':''}</span><span class="det">${derDelta(derRel(pv),fv,un)}</span>`:derC==='n'?'':`<span class="det">${derC==='d'?'Historique météo insuffisant':'Pas de relevé comparable'+(derC==='c'?'':' en '+(Y-1))}</span>`)}
   const has=Object.keys(autoMap[aid]||{}).length>0,r=has?derCalc(aid,derP):null;
   if(!has)return card?'<span class="det">Pas de compteur relevé</span>':'<small title="Pas de relevé automatique pour cette période">—</small>';
   if(!r)return card?'<span class="big">—</span><span class="det">Pas assez de relevés pour cette période</span>':'<small>—</small>';
