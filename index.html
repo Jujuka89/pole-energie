@@ -2257,10 +2257,10 @@ function mtRecent(list,f){
   const ls=list.map(c=>{const m=c.aid&&autoMap[c.aid]?Object.keys(autoMap[c.aid]).sort():[];return m.length>1?m[m.length-1]:null});
   if(!list.length||ls.some(x=>!x))return[];
   const L=ls.reduce((a,b)=>a<b?a:b),out=[];
-  [['Semaine en cours',dAdd(L,-6),'#f59e0b','triangle'],['Dernier jour',L,'#a855f7','rect']].forEach(([lab,from,col,st])=>{
+  [['7 derniers jours',dAdd(L,-6),'#f59e0b','triangle'],['Dernier jour',L,'#a855f7','rect']].forEach(([lab,from,col,st])=>{
     let cons=0;for(const c of list){const v=rangeCons(c.key,c.aid,from,L);if(v==null)return;cons+=v*(derFac(c)||1)}
     const days=dDays(from,L)+1,dj=mtDju(from,L,f.x==='ch');if(dj==null)return;
-    out.push({lab:lab+' ('+(days>1?dfr(from)+' → ':'')+dfr(L)+')',x:dj/days,y:cons/days,col,st})});
+    out.push({lab:lab+' ('+(days>1?dfr(from)+' → ':'')+dfr(L)+' · '+fmt(dj,0)+' DJU au total)',x:dj/days,y:cons/days,col,st})});
   return out}
 function mtOpen(keys,title){
   const by=Object.fromEntries(derCounters().map(c=>[c.key,c])),list=keys.map(k=>by[k]).filter(Boolean);if(!list.length)return;
