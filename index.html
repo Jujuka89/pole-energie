@@ -2251,6 +2251,16 @@ function mtRangeNow(c){
   if(derP==='c')return derCf&&derCt&&derCf<=derCt?[derCf,derCt]:null;
   if(derP[0]==='y'){const Y=+derP.slice(1),ks=Object.keys(derSeries(c.key,c.aid).mon).filter(k=>k.startsWith(Y+'-')).sort();return ks.length?[ks[0]+'-01',mtEnd(ks[ks.length-1])]:null}
   const r=c.aid&&Object.keys(autoMap[c.aid]||{}).length?derCalc(c.aid,derP):null;return r?[dAdd(r.ref,1),r.L]:null}
+/* points « actuels » du graphique conso/jour : 7 derniers jours et dernier jour relevé (compteurs à relevé quotidien) */
+function mtRecent(list,f){
+  const ls=list.map(c=>{const m=c.aid&&autoMap[c.aid]?Object.keys(autoMap[c.aid]).sort():[];return m.length>1?m[m.length-1]:null});
+  if(!list.length||ls.some(x=>!x))return[];
+  const L=ls.reduce((a,b)=>a<b?a:b),out=[];
+  [['Semaine en cours',dAdd(L,-6),'#f59e0b','triangle'],['Dernier jour',L,'#a855f7','rect']].forEach(([lab,from,col,st])=>{
+    let cons=0;for(const c of list){const v=rangeCons(c.key,c.aid,from,L);if(v==null)return;cons+=v*(derFac(c)||1)}
+    const days=dDays(from,L)+1,dj=mtDju(from,L,f.x==='ch');if(dj==null)return;
+    out.push({lab:lab+' ('+(days>1?dfr(from)+' → ':'')+dfr(L)+')',x:dj/days,y:cons/days,col,st})});
+  return out}
 function mtOpen(keys,title){
   const by=Object.fromEntries(derCounters().map(c=>[c.key,c])),list=keys.map(k=>by[k]).filter(Boolean);if(!list.length)return;
   let ov=$('mtOv');
@@ -2279,11 +2289,12 @@ function mtOpen(keys,title){
   const U=Math.max(...rows.map(r=>r.cons))>=10000?1000:1,ul=U===1000?'MWh':'kWh',col=r=>{if(r.exp==null)return '#94a3b8';const v=mtVerdict((r.cons-r.exp)/r.exp,r.tol);return v.lv>=2?'#e11d2e':v.lv===1?'#f59e0b':v.lv<0?'#0f9d3a':r.cons>r.exp?'#fdba74':'#2b7de9'};
   mtCh1=new Chart($('mtC1'),{data:{labels:rows.map(r=>r.lab),datasets:[{type:'bar',label:'Réel',data:rows.map(r=>r.cons/U),backgroundColor:rows.map(col),order:2},{type:'line',label:'Attendu (météo)',data:rows.map(r=>r.exp==null?null:r.exp/U),borderColor:ink,backgroundColor:ink,borderWidth:2,pointRadius:2,tension:.2,spanGaps:true,order:1}]},
     options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>` ${c.dataset.label} : ${fmt(c.parsed.y,1)} ${ul}`,afterBody:it=>{const r=rows[it[0].dataIndex];return r.exp==null?'':'Écart : '+sg((r.cons-r.exp)/r.exp*100)+' %'}}}},scales:{x:{ticks:{color:txt,maxRotation:60,autoSkip:true},grid:{display:false}},y:{beginAtZero:true,title:{display:true,text:ul,color:txt},ticks:{color:txt},grid:{color:grid}}}}});
-  const xv=f.xv,P=f.pts.filter(p=>p[xv]!=null),xmax=Math.max(1,...P.map(p=>p[xv]),E&&E.dj!=null&&f.x?E.dj/E.days:0)*1.1,cx=E&&f.x&&E.dj!=null?E.dj/E.days:null;
+  const xv=f.xv,P=f.pts.filter(p=>p[xv]!=null),WK=f.x?mtRecent(list,f):[],xmax=Math.max(1,...P.map(p=>p[xv]),...WK.map(w=>w.x),E&&E.dj!=null&&f.x?E.dj/E.days:0)*1.1,cx=E&&f.x&&E.dj!=null?E.dj/E.days:null;
   const ds=[{type:'scatter',label:'Mois passés',data:P.map(p=>({x:p[xv],y:p.y,ym:p.ym})),backgroundColor:'#2b7de9',pointRadius:4},
     {type:'line',label:'Modèle (attendu)',data:[{x:0,y:f.a},{x:xmax,y:f.a+f.b*xmax}],borderColor:ink,backgroundColor:ink,borderWidth:2,pointRadius:0}];
   if(E&&okc)ds.push({type:'scatter',label:'Période analysée',data:[{x:cx!=null?cx:0,y:cur/E.days}],backgroundColor:'#e11d2e',pointRadius:8,pointStyle:'rectRot'});
-  mtCh2=new Chart($('mtC2'),{data:{datasets:ds},options:{maintainAspectRatio:false,plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>c.raw&&c.raw.ym?` ${f.blk?dfr(c.raw.ym.slice(1)):MO(c.raw.ym)} : ${fmt(c.parsed.y,0)} kWh/j pour ${fmt(c.parsed.x,1)} DJU/j`:` ${c.dataset.label} : ${fmt(c.parsed.y,0)} kWh/j`}}},scales:{x:{type:'linear',min:0,title:{display:true,text:(xv==='fr'?'DJU froid':'DJU chaud')+' par jour',color:txt},ticks:{color:txt},grid:{color:grid}},y:{beginAtZero:true,title:{display:true,text:'kWh par jour',color:txt},ticks:{color:txt},grid:{color:grid}}}}})}
+  WK.forEach(w=>ds.push({type:'scatter',label:w.lab,data:[{x:w.x,y:w.y}],backgroundColor:w.col,pointStyle:w.st,pointRadius:8}));
+  mtCh2=new Chart($('mtC2'),{data:{datasets:ds},options:{maintainAspectRatio:false,plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>c.raw&&c.raw.ym?` ${f.blk?dfr(c.raw.ym.slice(1)):MO(c.raw.ym)} : ${fmt(c.parsed.y,0)} kWh/j pour ${fmt(c.parsed.x,1)} DJU/j`:` ${c.dataset.label} : ${fmt(c.parsed.y,0)} kWh/j`+(c.dataset.type==='scatter'?' pour '+fmt(c.parsed.x,1)+' DJU/j':'')}}},scales:{x:{type:'linear',min:0,title:{display:true,text:(xv==='fr'?'DJU froid':'DJU chaud')+' par jour',color:txt},ticks:{color:txt},grid:{color:grid}},y:{beginAtZero:true,title:{display:true,text:'kWh par jour',color:txt},ticks:{color:txt},grid:{color:grid}}}}})}
 document.addEventListener('pointerdown',ev=>{if(ev.target.closest&&ev.target.closest('.dwb'))ev.stopPropagation()},true);
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-dw],[data-dwb],[data-dws]');if(!b)return;ev.stopPropagation();ev.preventDefault();
   if(b.dataset.dw)return mtOpen([b.dataset.dw],b.dataset.t||'');
