@@ -2188,9 +2188,9 @@ function meteoYear(c,Y){
   const r=ok&&n&&exp>0?{exp,tol:Math.max(.05,Math.sqrt(tq)/exp),n}:null;meteoCache.set(ck,r);return r}
 /* jugement d'un écart relatif (pct en fraction) par rapport à la tolérance du compteur */
 function mtVerdict(pct,tol){const a=Math.abs(pct);
-  if(a<=tol)return{ic:'✅',tx:'Normal',col:'#15803d',lv:0};
-  if(pct>0)return a>2*tol?{ic:'🔴',tx:'Anormalement élevé',col:'#b91c1c',lv:2}:{ic:'⚠️',tx:'Plus que d’habitude',col:'#b45309',lv:1};
-  return{ic:'🟢',tx:a>2*tol?'Beaucoup moins que d’habitude':'Moins que d’habitude',col:'#15803d',lv:-1}}
+  if(pct<-0.005)return{ic:'🟢',tx:a>2*tol?'Beaucoup moins que d’habitude':'Moins que d’habitude',col:'#15803d',lv:-1};
+  if(a<=tol)return{ic:'⚪',tx:'Normal',col:'var(--ink)',lv:0};
+  return a>2*tol?{ic:'🔴',tx:'Anormalement élevé',col:'#b91c1c',lv:2}:{ic:'⚠️',tx:'Plus que d’habitude',col:'#b45309',lv:1}}
 /* compteurs d'un élément du synoptique : le sien, sinon ceux de ses départs / de ses TGBT */
 function synNodeCpts(D,id){const n=D.nodes[id],o=[],add=k=>{if(k&&!o.includes(k))o.push(k)};if(!n)return o;
   if(n.c)add(n.c);
