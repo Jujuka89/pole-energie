@@ -133,7 +133,7 @@ main.wide{max-width:none;padding-left:6px;padding-right:6px}
 body:not(.out) .synode{cursor:grab}.synode.sel{outline:2px solid var(--ink)}.synode.lf{outline:2px dashed var(--elec)}
 .synode .sit{display:flex;gap:6px;align-items:center}.synode b{font-size:.9rem;line-height:1.2;word-break:break-word}.synode small{display:block;color:var(--mute);font-size:.72rem}.synode .syv{margin-top:3px;font-size:.92rem}
 .synode.ct{width:340px}.synode.bf{width:max-content;min-width:176px;max-width:430px;padding-bottom:10px}.synode.ch{position:relative;width:auto;margin-top:8px;box-shadow:none}.synode.ch.ct{width:340px}.syin{display:flex;flex-direction:column;gap:0}.synode.bf>.sit b{font-size:1rem}.sycanvas>svg{z-index:2}.sydeps{margin-top:6px;display:flex;flex-direction:column;gap:4px}
-.synode.bf.cl,.synode.tl{padding-right:30px}.synode.tl{min-height:34px}.syled{position:absolute;right:6px;top:8px;bottom:8px;display:flex;flex-flow:column wrap;align-content:flex-end;gap:2px;overflow:hidden;max-width:60px}.syled i{display:block;width:9px;height:9px;border-radius:2px;flex:none;background:#9ca3af}.syled i.ok{background:var(--ok,#16a34a)}.syled i.bad{background:var(--bad,#dc2626)}
+.synode.bf.cl,.synode.tl{padding-right:30px}.synode.tl{min-height:34px}.syled{position:absolute;right:6px;top:8px;bottom:8px;display:flex;flex-flow:column wrap;align-content:flex-end;gap:2px;overflow:hidden;max-width:60px}.syled i{display:block;width:9px;height:9px;border-radius:2px;flex:none;background:#9ca3af}.syled i.ok{background:var(--ok,#16a34a)}.syled i.bad{background:var(--bad,#dc2626)}.syled i.wk{box-shadow:inset 0 0 0 2px #f59e0b}
 .sydep{position:relative;display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);font-size:.8rem}
 .sydep::after{content:'';position:absolute;right:-12px;top:50%;width:9px;height:9px;border-radius:50%;background:var(--elec);border:2px solid var(--bg);transform:translateY(-50%)}
 .sydep .sdn{flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2;font-weight:600}.sydep .sdv{white-space:nowrap}.sydep .sdv b{font-size:.82rem}
@@ -1313,7 +1313,7 @@ function meteoTile(){const el=$('tileMeteo');if(!el)return;
     const by=Object.fromEntries(derCounters().map(c=>[c.key,c])),ks=new Set(),rows=[];let nno=0;
     Object.values(derDeps||{}).forEach(a=>(a||[]).forEach(d=>d&&d.c&&ks.add(d.c)));
     Object.values(synoD||{}).forEach(D=>{if(D&&D.nodes)Object.values(D.nodes).forEach(n=>{if(n.c)ks.add(n.c);Object.values(n.deps||{}).forEach(d=>d&&d.c&&ks.add(d.c))})});
-    ks.forEach(k=>{const c=by[k];if(!c||derFac(c)==null)return;meteoSetRange(c);const m=derMeasure(c);if(!m)return;if(!m.mt){nno++;return}
+    ks.forEach(k=>{const c=by[k];if(!c||derFac(c)==null)return;meteoSetRange(c);const m=derMeasure(c);if(!m)return;if(meteoMode==='j'){if(!m.wk){nno++;return}rows.push({c,pct:m.wk.pct,v:m.wk.v,d:(m.wk.cons-m.wk.exp)*derFac(c)});return}if(!m.mt){nno++;return}
       const bs=m.base!=null?m.base:m.cur,pct=(bs-m.prev)/m.prev;rows.push({c,pct,v:mtVerdict(pct,m.tol),d:(bs-m.prev)*derFac(c)})});
     return{rows,nno}});
   const red=rows.filter(r=>r.v.lv>=2).sort((a,b)=>b.d-a.d),org=rows.filter(r=>r.v.lv===1).sort((a,b)=>b.d-a.d),bad=[...red,...org],low=rows.filter(r=>r.v.lv<0),pl=rows.length>1?'s':'';
@@ -2234,17 +2234,17 @@ function mtSumRender(){const el=$('mtSum');if(!el)return;
   const by=Object.fromEntries(derCounters().map(c=>[c.key,c])),ks=new Set();
   Object.values(derDeps||{}).forEach(a=>(a||[]).forEach(d=>d&&d.c&&ks.add(d.c)));
   const D=synoD[derTab];if(D)Object.values(D.nodes).forEach(n=>{if(n.c)ks.add(n.c);Object.values(n.deps||{}).forEach(d=>d&&d.c&&ks.add(d.c))});
-  const rows=[];let nno=0;
-  ks.forEach(k=>{const c=by[k];if(!c||derFac(c)==null)return;const m=derMeasure(c);if(!m)return;if(!m.mt){nno++;return}
+  const rows=[],wrows=[];let nno=0,wn=0;
+  ks.forEach(k=>{const c=by[k];if(!c||derFac(c)==null)return;const m=derMeasure(c);if(!m)return;if(m.wk){wn++;if(m.wk.v.lv>0)wrows.push({c,pct:m.wk.pct,v:m.wk.v,d:(m.wk.cons-m.wk.exp)*derFac(c)})}if(!m.mt){nno++;return}
     const bs=m.base!=null?m.base:m.cur,pct=(bs-m.prev)/m.prev;rows.push({c,pct,v:mtVerdict(pct,m.tol),d:(bs-m.prev)*derFac(c)})});
   const bad=rows.filter(r=>r.v.lv>0).sort((a,b)=>b.d-a.d),low=rows.filter(r=>r.v.lv<0);
   const chip=r=>`<button type="button" class="chip" data-dw="${esc(r.c.key)}" data-t="${esc(r.c.nom)}" title="Ouvrir l’analyse détaillée">${r.v.ic} ${esc(r.c.nom)} <b style="color:${r.v.col}">${r.pct>0?'+':'−'}${fmt(Math.abs(r.pct)*100,0)} %</b> <small>(${r.d>0?'+':'−'}${fE(Math.abs(r.d))})</small></button>`;
   el.hidden=false;
-  el.innerHTML=`<div>🌡️ <b>Analyse météo</b> — consommation réelle comparée à ce que chaque compteur consomme <i>d’habitude pour les DJU de la période</i> (apprentissage sur tout son historique depuis son premier relevé).${derP[0]==='y'?' <b>Pourcentages calculés sur les 7 derniers jours relevés</b> (la consommation affichée reste celle de l’année).':''}</div>`+
+  el.innerHTML=`<div>🌡️ <b>Analyse météo</b> — consommation réelle comparée à ce que chaque compteur consomme <i>d’habitude pour les DJU de la période</i> (apprentissage sur tout son historique depuis son premier relevé).${derP[0]==='y'?'':''}</div>`+
     (rows.length?`<div style="margin-top:4px">${rows.length} compteur${rows.length>1?'s':''} analysé${rows.length>1?'s':''} : <b style="color:${bad.length?'#b91c1c':'inherit'}">${bad.length} au-dessus de la normale</b> · ${low.length} en dessous · ${rows.length-bad.length-low.length} normaux${nno?` · ${nno} sans historique suffisant (relevés ou DJU manquants)`:''}</div>`+
       (bad.length?`<div class="chips">${bad.slice(0,10).map(chip).join('')}</div>`:'<div style="margin-top:4px;color:#15803d">✅ Rien d’anormal pour la météo de la période.</div>'):
       `<div style="margin-top:4px">Aucun compteur analysable pour cette période : il faut des relevés d’index et les DJU correspondants.</div>`)+
-    `<div class="note" style="margin:6px 0 0">Cliquez sur un compteur ou sur 📊 pour le détail (graphiques, talon, sensibilité à la météo).</div>`}
+    (derP[0]==='y'&&wn?(wrows.length?`<div style="margin-top:6px">⚠️ <b style="color:#b45309">Début de dérive sur les 7 derniers jours</b> : ${wrows.length} compteur${wrows.length>1?'s':''} au-dessus de l’attendu pour la météo de la semaine</div><div class="chips">${wrows.sort((a,b)=>b.d-a.d).slice(0,10).map(chip).join('')}</div>`:'<div style="margin-top:6px;color:#15803d">✅ Aucune dérive sur les 7 derniers jours.</div>'):'')+`<div class="note" style="margin:6px 0 0">Cliquez sur un compteur ou sur 📊 pour le détail (graphiques, talon, sensibilité à la météo).</div>`}
 /* fenêtre d'analyse détaillée */
 let mtCh1=null,mtCh2=null;
 function mtClose(){const o=$('mtOv');if(o)o.hidden=true;[mtCh1,mtCh2].forEach(c=>c&&c.destroy());mtCh1=mtCh2=null}
@@ -2313,10 +2313,13 @@ function derFac(c){if(c.key==='e'||c.key==='g'||c.key[0]==='a')return 1;const u=
 function meteoWeek(c){
   const m=c.aid&&autoMap[c.aid]?Object.keys(autoMap[c.aid]).sort():[];if(m.length<2)return null;
   const to=m[m.length-1],from=dAdd(to,-6),cons=rangeCons(c.key,c.aid,from,to);if(cons==null)return null;
-  const w=meteoPeriod(c,from,to);return w?{cons,exp:w.exp,tol:w.tol,mt:w,from,to}:null}
+  const w=meteoPeriod(c,from,to);return w?wkMk(cons,w.exp,w.tol,from,to):null}
+function wkMk(cons,exp,tol,from,to){if(!(exp>0))return null;const pct=(cons-exp)/exp;return{cons,exp,tol,pct,v:mtVerdict(pct,tol),from,to}}
+function wkF(x){return x&&x.wk&&x.wk.v.lv>0?' wk':''}
+function wkT(x){return x&&x.wk&&x.wk.v.lv>0?' · '+x.wk.v.ic+' dérive sur 7 jours ('+(x.wk.pct>0?'+':'−')+Math.abs(x.wk.pct*100).toFixed(0)+' %)':''}
 function derMeasure(c){
   if(derP[0]==='y'){const r=derYearCmp(derSeries(c.key,c.aid),+derP.slice(1));if(!r)return null;
-    if(derC==='n')return{cur:r.cur};if(derC==='d'){if(!meteoIn){const k=meteoWeek(c);return k?{cur:r.cur,base:k.cons,prev:k.exp,tol:k.tol,mt:k.mt,wk:k}:{cur:r.cur}}const w=meteoYear(c,+derP.slice(1));return w?{cur:r.cur,base:r.cur,prev:w.exp,tol:w.tol,mt:w}:{cur:r.cur}}if(derC==='p'||derC==='y')return r.prev!=null?{cur:r.cur,base:r.base,prev:r.prev}:{cur:r.cur};
+    if(derC==='n')return{cur:r.cur};if(derC==='d'){const w=meteoYear(c,+derP.slice(1)),k=meteoWeek(c);return w?{cur:r.cur,base:r.cur,prev:w.exp,tol:w.tol,mt:w,wk:k}:{cur:r.cur,wk:k}}if(derC==='p'||derC==='y')return r.prev!=null?{cur:r.cur,base:r.base,prev:r.prev}:{cur:r.cur};
     const p=rangeCons(c.key,c.aid,derPf,derPt);return p!=null?{cur:r.cur,base:r.cur,prev:p}:{cur:r.cur}}
   let cur,from,to;
   if(derP==='c'){from=derCf;to=derCt;cur=rangeCons(c.key,c.aid,from,to);if(cur==null)return null}
@@ -2326,10 +2329,10 @@ function derMeasure(c){
   const q=derCmpRange(from,to,derP),p=q?rangeCons(c.key,c.aid,q[0],q[1]):null;
   return p!=null?{cur,base:cur,prev:p}:{cur}}
 function derTot(n,by){const dp=derDeps[slug(n)]||[];if(!dp.length)return null;const mwh=v=>fmt(v/AUTO_DIV,1);
-  let cur=0,base=0,prev=0,hp=false,ok=0,tq=0;
-  dp.forEach(d=>{const c=d.c?by[d.c]:null;if(!c)return;const f=derFac(c);if(f==null)return;const m=derMeasure(c);if(!m)return;cur+=m.cur*f;ok++;if(m.prev!=null){base+=m.base*f;prev+=m.prev*f;hp=true;tq+=Math.pow((m.tol||0)*m.prev*f,2)}});
+  let cur=0,base=0,prev=0,hp=false,ok=0,tq=0,wc=0,we=0,wq=0,wf=null;
+  dp.forEach(d=>{const c=d.c?by[d.c]:null;if(!c)return;const f=derFac(c);if(f==null)return;const m=derMeasure(c);if(!m)return;cur+=m.cur*f;ok++;if(m.wk){wc+=m.wk.cons*f;we+=m.wk.exp*f;wq+=Math.pow(m.wk.tol*m.wk.exp*f,2);wf=m.wk}if(m.prev!=null){base+=m.base*f;prev+=m.prev*f;hp=true;tq+=Math.pow((m.tol||0)*m.prev*f,2)}});
   if(!ok)return '<b>—</b><small>pas de valeur</small>';
-  const r=hp?{prev,base,diff:base-prev,pct:prev?(base-prev)/prev*100:null,tol:(derC==='d'&&prev)?Math.max(.05,Math.sqrt(tq)/prev):null}:{prev:null};
+  const r=hp?{prev,base,diff:base-prev,pct:prev?(base-prev)/prev*100:null,tol:(derC==='d'&&prev)?Math.max(.05,Math.sqrt(tq)/prev):null,wk:wf?wkMk(wc,we,Math.max(.05,Math.sqrt(wq)/we),wf.from,wf.to):null}:{prev:null};
   return `<b>${fE(cur)}</b><small>${hp?derDelta(r,fE,''):''}${ok<dp.length?(hp?' · ':'')+ok+'/'+dp.length+' départs':''}</small>`}
 function derBuild(){
   derKey=derNorm(derOrder,derDeps);
@@ -2752,7 +2755,7 @@ function derCmpRange(from,to,per){
   const n=dDays(from,to)+1,pt=dAdd(from,-1);return [dAdd(pt,-(n-1)),pt]}
 function derCLab(){if(derC==='d')return 'attendu selon la météo';if(derC==='c')return 'dates choisies';if(derC==='y')return derP[0]==='y'?'année '+(+derP.slice(1)-1):'même période l’an dernier';
   return derP[0]==='y'?'année '+(+derP.slice(1)-1):({h:'jour précédent',s:'7 jours précédents',m:'mois précédent',c:'période précédente'})[derP]||'période précédente'}
-const derRel=m=>{const b=m.base!=null?m.base:m.cur;return{prev:m.prev,base:b,diff:b-m.prev,pct:m.prev?(b-m.prev)/m.prev*100:null,tol:m.tol}};
+const derRel=m=>{const b=m.base!=null?m.base:m.cur;return{prev:m.prev,base:b,diff:b-m.prev,pct:m.prev?(b-m.prev)/m.prev*100:null,tol:m.tol,wk:m.wk}};
 const DERL={h:'consommation de la veille',s:'7 derniers jours',m:'mois en cours',a:'année en cours'};
 let derP='h';try{derP=localStorage.getItem('derP')||'h'}catch(e){}
 function derCalc(id,per){
@@ -2783,7 +2786,7 @@ function derYearCmp(S,Y){
   const diff=prev!=null?base-prev:null,pct=prev?diff/prev*100:null;
   return{cur,n,annual,prev,base,same,diff,pct,first:A[0],last:A[A.length-1]}}
 function derDelta(r,fmtV,unit){ /* vert avec "−" = économie, rouge avec "+" = hausse */
-  if(r.prev==null)return '';if(r.tol!=null){const v=mtVerdict(r.pct==null?0:r.pct/100,r.tol);return `<span style="color:${v.col};font-weight:700" title="Attendu selon la météo : ${esc(fmtV(r.prev))} · tolérance ±${Math.round(r.tol*100)} %">${v.ic} ${r.pct==null?'':(r.diff>0?'+':'−')+fmt(Math.abs(r.pct),0)+' %'}</span> <small>${v.tx}</small>`}if(r.pct!=null&&Math.abs(r.pct)<0.05)return '<span style="font-weight:700">0 %</span> <small>(identique)</small>';const good=r.diff<=0,col=good?'#15803d':'#b91c1c',sg=r.diff>0?'+':'−';
+  if(r.prev==null)return '';if(r.tol!=null){const v=mtVerdict(r.pct==null?0:r.pct/100,r.tol);return `<span style="color:${v.col};font-weight:700" title="Attendu selon la météo : ${esc(fmtV(r.prev))} · tolérance ±${Math.round(r.tol*100)} %">${v.ic} ${r.pct==null?'':(r.diff>0?'+':'−')+fmt(Math.abs(r.pct),0)+' %'}</span> <small>${v.tx}</small>${r.wk&&r.wk.v.lv>0?` <span style="color:${r.wk.v.col};font-weight:700;white-space:nowrap" title="Dérive sur les 7 derniers jours (${esc(dfr(r.wk.from))} → ${esc(dfr(r.wk.to))}) : ${esc(fmtV(r.wk.cons))} réels contre ${esc(fmtV(r.wk.exp))} attendus selon la météo">${r.wk.v.ic} 7 j : ${r.wk.pct>0?'+':'−'}${fmt(Math.abs(r.wk.pct)*100,0)} %</span>`:''}`}if(r.pct!=null&&Math.abs(r.pct)<0.05)return '<span style="font-weight:700">0 %</span> <small>(identique)</small>';const good=r.diff<=0,col=good?'#15803d':'#b91c1c',sg=r.diff>0?'+':'−';
   return `<span style="color:${col};font-weight:700">${r.pct==null?'':sg+fmt(Math.abs(r.pct),1)+' %'}</span> <small>(${sg}${fmtV(Math.abs(r.diff))}${unit?' '+unit:''})</small>`}
 /* affichage d'un compteur pour la période choisie : card=true pour les arrivées EDF / Gaz */
 function derDisp(key,aid,unit,card){
@@ -2797,7 +2800,7 @@ function derDisp(key,aid,unit,card){
     if(!r)return card?`<span class="big">—</span><span class="det">Aucun relevé en ${Y}</span>`:'<small>—</small>';
     if(!card)return `<b>${fv(r.cur)}${un?' '+esc(un):''}</b>${pv?' '+derDelta(derRel(pv),fv,un):''}`;
     const mois=r.annual?'total annuel':r.n+' mois ('+MOIS[+r.first.slice(5)-1].toLowerCase()+(r.n>1?' → '+MOIS[+r.last.slice(5)-1].toLowerCase():'')+')';
-    return `<span class="big">${fv(r.cur)} ${un}</span><span class="det">Année ${Y} · ${mois}</span>`+(pv?`<span class="det">${pv.wk?'7 derniers jours ('+esc(dfr(pv.wk.from))+' → '+esc(dfr(pv.wk.to))+') · attendu selon la météo':(derC==='c'||derC==='d')?esc(derCLab()):(Y-1)+(r.same?' sur les mêmes mois':'')} : ${fv(pv.prev)} ${un}${pv.wk?' (réel '+fv(pv.base)+' '+un+')':''}</span><span class="det">${derDelta(derRel(pv),fv,un)}</span>`:derC==='n'?'':`<span class="det">${derC==='d'?'Historique météo insuffisant':'Pas de relevé comparable'+(derC==='c'?'':' en '+(Y-1))}</span>`)}
+    return `<span class="big">${fv(r.cur)} ${un}</span><span class="det">Année ${Y} · ${mois}</span>`+(pv?`<span class="det">${(derC==='c'||derC==='d')?esc(derCLab()):(Y-1)+(r.same?' sur les mêmes mois':'')} : ${fv(pv.prev)} ${un}</span><span class="det">${derDelta(derRel(pv),fv,un)}</span>`:derC==='n'?'':`<span class="det">${derC==='d'?'Historique météo insuffisant':'Pas de relevé comparable'+(derC==='c'?'':' en '+(Y-1))}</span>`)}
   const has=Object.keys(autoMap[aid]||{}).length>0,r=has?derCalc(aid,derP):null;
   if(!has)return card?'<span class="det">Pas de compteur relevé</span>':'<small title="Pas de relevé automatique pour cette période">—</small>';
   if(!r)return card?'<span class="big">—</span><span class="det">Pas assez de relevés pour cette période</span>':'<small>—</small>';
@@ -2903,7 +2906,7 @@ function renderSyno(){
   const html1=(id,child)=>{vis.add(id);const n=D.nodes[id],t=synTypeOf(v,n.t),c=n.c?by[n.c]:null;
     let val='';if(c)val=derDisp(c.key,c.aid,c.unit,false);else if(v==='e'&&n.t==='bat'&&BATS.includes(n.nom)){const h=derTot(n.nom,by);if(h)val=h.replace(/<small>[^]*?<\/small>/,'')}
     let tg='';if(n.t==='bat'){const ts=synTgbtSum(D,id,by);if(ts){val='';
-      const dl=ts.hp?derDelta({prev:ts.p,base:ts.b,diff:ts.b-ts.p,pct:ts.p?(ts.b-ts.p)/ts.p*100:null,tol:ts.tol},fE,''):'';
+      const dl=ts.hp?derDelta({prev:ts.p,base:ts.b,diff:ts.b-ts.p,pct:ts.p?(ts.b-ts.p)/ts.p*100:null,tol:ts.tol,wk:ts.wk},fE,''):'';
       tg=`<div class="syv" style="margin:2px 0 4px" title="${esc((v==='c'?'Total des sous-stations':'Total des TGBT')+(ts.parts.length>1?' : '+ts.parts.map(q=>q.nom+' '+(q.ok?fE(q.cur):'—')).join(' + '):'')+(ts.k<ts.n?' ('+ts.k+'/'+ts.n+' départs)':'')+(ts.hp?' · vs '+derCLab():derC!=='n'?' · pas de comparaison':''))}"><b style="font-size:1.05rem">${fE(ts.t)}</b>${dl?` <span style="font-size:1.05rem">${dl}</span>`:''}</div>`}}
     const ct=SYCT.includes(n.t),deps=n.deps||{},tcl=ct&&!synTo.has(id);
     let tsum='';if(tcl&&!val){let t=0,k=0;const ox=n.c?synCv(by,n.c):null;if(ox!=null){t=ox;k=1}else Object.values(deps).forEach(d=>{const x=d.c?synCv(by,d.c):null;if(x!=null){t+=x;k++}});if(k)tsum=`<div class="syv"><b>${fE(t)}</b></div>`}
@@ -3000,20 +3003,20 @@ function synDraw(){
       (v!=null?`<text x="${mxp}" y="${myp+4}" text-anchor="middle" style="fill:var(--ink);font:700 11px system-ui,sans-serif;paint-order:stroke;stroke:var(--card);stroke-width:3.5px;stroke-linejoin:round">${fE(v)}</text>`:'')+
       `<path class="lk" data-lk="${id}" d="${d}" fill="none" stroke="transparent" stroke-width="${Math.max(12,w)}"><title>${tt} — cliquez pour supprimer la liaison</title></path>`}).join('')}
 function synCv(by,key){const c=key?by[key]:null;if(!c)return null;const f=derFac(c);if(f==null)return null;const m=derMeasure(c);return m?Math.max(0,m.cur*f):null}
-function synCm(by,key){const c=key?by[key]:null;if(!c)return null;const f=derFac(c);if(f==null)return null;const m=derMeasure(c);return m?{cur:Math.max(0,m.cur*f),b:(m.base!=null?m.base:m.cur)*f,p:m.prev!=null?m.prev*f:null,ta:(m.tol!=null&&m.prev!=null)?m.tol*m.prev*f:null}:null}
+function synCm(by,key){const c=key?by[key]:null;if(!c)return null;const f=derFac(c);if(f==null)return null;const m=derMeasure(c);return m?{cur:Math.max(0,m.cur*f),b:(m.base!=null?m.base:m.cur)*f,p:m.prev!=null?m.prev*f:null,ta:(m.tol!=null&&m.prev!=null)?m.tol*m.prev*f:null,wk:m.wk?wkMk(m.wk.cons*f,m.wk.exp*f,m.wk.tol,m.wk.from,m.wk.to):null}:null}
 /* total général d'un bâtiment = somme des compteurs des départs de ses TGBT (avec comparaison à la période choisie) */
-function synTgbtSum(D,id,by){let t=0,k=0,n=0,b=0,p=0,hp=0,tq=0;const parts=[];
+function synTgbtSum(D,id,by){let t=0,k=0,n=0,b=0,p=0,hp=0,tq=0,wc=0,we=0,wq=0,wf=null;const parts=[];
   /* chaque TGBT (ou sous-station) du bâtiment compte pour son total : compteur propre s'il en a un, sinon somme de ses départs ; le total du bâtiment est la somme de tous */
   Object.keys(D.nodes).filter(i=>{const c=D.nodes[i];return c.parent===id&&(c.t==='tgbt'||c.t==='ss')}).sort((x,y)=>(D.nodes[x].o||0)-(D.nodes[y].o||0)).forEach(i=>{const c=D.nodes[i],pt={nom:c.nom||(c.t==='ss'?'Sous-station':'TGBT'),cur:0,ok:false};
-    const add=key=>{n++;const x=synCm(by,key);if(x){t+=x.cur;k++;pt.cur+=x.cur;pt.ok=true;if(x.p!=null){b+=x.b;p+=x.p;hp++;tq+=Math.pow(x.ta||0,2)}}};
+    const add=key=>{n++;const x=synCm(by,key);if(x){t+=x.cur;k++;pt.cur+=x.cur;pt.ok=true;if(x.p!=null){b+=x.b;p+=x.p;hp++;tq+=Math.pow(x.ta||0,2)}if(x.wk){wc+=x.wk.cons;we+=x.wk.exp;wq+=Math.pow(x.wk.tol*x.wk.exp,2);wf=x.wk}}};
     const own=c.c?synCm(by,c.c):null;
     if(own)add(c.c);else{const dp=Object.values(c.deps||{}).filter(d=>d.c);if(dp.length)dp.forEach(d=>add(d.c));else if(c.c)add(c.c)}
     parts.push(pt)});
-  return k?{t,k,n,b,p,hp,parts,tol:(derC==='d'&&p)?Math.max(.05,Math.sqrt(tq)/p):null}:null}
+  return k?{t,k,n,b,p,hp,parts,tol:(derC==='d'&&p)?Math.max(.05,Math.sqrt(tq)/p):null,wk:wf?wkMk(wc,we,Math.max(.05,Math.sqrt(wq)/we),wf.from,wf.to):null}:null}
 /* voyants d'un bâtiment replié : un par départ (ou par TGBT sans départ mesuré), vert = économie / stable, rouge = hausse par rapport à la comparaison choisie, gris = pas de comparaison */
 function synLeds(D,id,by){const L=[],add=(nom,key)=>{const x=key?synCm(by,key):null;let st='na',tt=nom+' : pas de comparaison';
     if(x&&x.p!=null){const pc=x.p?(x.b-x.p)/x.p*100:null;st=x.b>x.p+(x.ta||0)+1e-9?'bad':'ok';tt=nom+' : '+fE(x.b)+' vs '+fE(x.p)+(pc!=null?' ('+(pc>0?'+':'')+pc.toFixed(0)+' %)':'')}else if(x)tt=nom+' : '+fE(x.cur)+' (pas de comparaison)';else tt=nom+' : pas de compteur';
-    L.push(`<i class="${st}" title="${esc(tt)}"></i>`)};
+    L.push(`<i class="${st}${wkF(x)}" title="${esc(tt+wkT(x))}"></i>`)};
   Object.keys(D.nodes).filter(i=>{const c=D.nodes[i];return c.parent===id&&(c.t==='tgbt'||c.t==='ss')}).sort((x,y)=>(D.nodes[x].o||0)-(D.nodes[y].o||0)).forEach(i=>{const c=D.nodes[i],ds=Object.values(c.deps||{}).filter(d=>d.c);
     if(ds.length)ds.forEach(d=>{const cc=by[d.c];add(d.nom||(cc?cc.nom:'Départ'),d.c)});else if(c.c){const cc=by[c.c];add(c.nom||(cc?cc.nom:'TGBT'),c.c)}});
   return L.length?'<div class="syled">'+L.join('')+'</div>':''}
@@ -3021,7 +3024,7 @@ function synLeds(D,id,by){const L=[],add=(nom,key)=>{const x=key?synCm(by,key):n
 function synDepLeds(D,id,by){const n=D.nodes[id],L=[];if(!n)return '';
   Object.values(n.deps||{}).filter(d=>d.c).forEach(d=>{const cc=by[d.c],nom=d.nom||(cc?cc.nom:'Départ'),x=synCm(by,d.c);let st='na',tt=nom+' : pas de comparaison';
     if(x&&x.p!=null){const pc=x.p?(x.b-x.p)/x.p*100:null;st=x.b>x.p+(x.ta||0)+1e-9?'bad':'ok';tt=nom+' : '+fE(x.b)+' vs '+fE(x.p)+(pc!=null?' ('+(pc>0?'+':'')+pc.toFixed(0)+' %)':'')}else if(x)tt=nom+' : '+fE(x.cur)+' (pas de comparaison)';else tt=nom+' : pas de compteur';
-    L.push(`<i class="${st}" title="${esc(tt)}"></i>`)});
+    L.push(`<i class="${st}${wkF(x)}" title="${esc(tt+wkT(x))}"></i>`)});
   return L.length?'<div class="syled">'+L.join('')+'</div>':''}
 function synAdd(t,nom,x,y,c){const id=uid(),n={t,nom:nom||'',x:Math.round(x),y:Math.round(y)};if(c)n.c=c;{const D0=synoD[derTab];if(D0.cols&&D0.cols.length){const sn=synSel&&D0.nodes[synSel];n.col=sn&&sn.col&&D0.cols.some(q=>q.id===sn.col)?sn.col:D0.cols[0].id;n.o=Date.now()}}synoD[derTab].nodes[id]=n;return id}
 (function(){
