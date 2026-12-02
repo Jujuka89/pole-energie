@@ -2768,7 +2768,7 @@ function renderDer(){
   [['derCf',derCf],['derCt',derCt],['derPf',derPf],['derPt',derPt]].forEach(([i,v])=>{if(document.activeElement!==$(i))$(i).value=v});
   if(!derDrag&&!$('derList').contains(document.activeElement))derBuild();
   if(derTab!=='b'&&!synDrag&&document.activeElement!==$('syNom')&&document.activeElement!==$('syCpt')&&document.activeElement!==$('syType')&&!(document.activeElement&&document.activeElement.classList.contains('syq'))){synKey='';renderSyno()}
-  $('derEdfV').innerHTML=derDisp('e','e','kWh',true);$('derGazV').innerHTML=derDisp('g','g','kWh',true);
+  {const dwa=(k,t)=>derC==='d'?`<button type="button" class="dwb" data-dw="${k}" data-t="${t}" title="Analyse météo détaillée" style="display:block;margin:8px auto 0;color:var(--ink);font-weight:600">📊 Analyse détaillée</button>`:'';$('derEdfV').innerHTML=derDisp('e','e','kWh',true)+dwa('e','Électricité (compteur principal)');$('derGazV').innerHTML=derDisp('g','g','kWh',true)+dwa('g','Gaz (compteur principal)')}
   safe(mtSumRender,'synthèse météo');
   derDraw()}
 $('derC').onchange=ev=>{derC=ev.target.value;derSaveC();renderDer()};
