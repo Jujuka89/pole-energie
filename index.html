@@ -1297,8 +1297,8 @@ function gazKey(){if(keyOk(tuiles.gaz))return tuiles.gaz;
 function gazM3Tile(){tileEnergy($('tileGazM3'),'🔥','Gaz','m³',gazKey())}
 function elecTile(){tileEnergy($('tileElec'),'⚡','Électricité','',keyOk(tuiles.elec)?tuiles.elec:'e')}
 function tilesDecor(){document.querySelectorAll('#tiles .tile[data-t]').forEach(t=>{if(!t.querySelector('.tedit'))t.insertAdjacentHTML('beforeend','<button type="button" class="tedit edit-only" title="Choisir le compteur utilisé par cette case">✎</button>')})}
-/* Case « Dérives météo » (page 1) : mêmes compteurs que la synthèse du haut du synoptique, calculés sur la SEMAINE et comparés à l'attendu selon les DJU */
-function meteoWith(fn){const p0=derP,c0=derC;derP='s';derC='d';try{return fn()}finally{derP=p0;derC=c0}}
+/* Case « Dérives météo » (page 1) : mêmes compteurs que la synthèse du haut du synoptique, calculés sur l'ANNÉE sélectionnée (liste déroulante « Année affichée ») et comparés à l'attendu selon les DJU */
+function meteoWith(fn){const p0=derP,c0=derC;derP='y'+year;derC='d';try{return fn()}finally{derP=p0;derC=c0}}
 function meteoTile(){const el=$('tileMeteo');if(!el)return;
   const {rows,nno}=meteoWith(()=>{
     const by=Object.fromEntries(derCounters().map(c=>[c.key,c])),ks=new Set(),rows=[];let nno=0;
@@ -1309,10 +1309,10 @@ function meteoTile(){const el=$('tileMeteo');if(!el)return;
     return{rows,nno}});
   const bad=rows.filter(r=>r.v.lv>0).sort((a,b)=>b.d-a.d),low=rows.filter(r=>r.v.lv<0),pl=rows.length>1?'s':'';
   const chip=r=>`<button type="button" class="chip" data-dww="${esc(r.c.key)}" data-nm="${esc(r.c.nom)}" title="Ouvrir l’analyse détaillée">${r.v.ic} ${esc(r.c.nom)} <b style="color:${r.v.col}">${r.pct>0?'+':'−'}${fmt(Math.abs(r.pct)*100,0)} %</b> <small>(${r.d>0?'+':'−'}${fE(Math.abs(r.d))})</small></button>`;
-  el.innerHTML=`<span class="tt">🌡️ Dérives météo · semaine</span>`+
+  el.innerHTML=`<span class="tt">🌡️ Dérives météo · ${year}</span>`+
     (rows.length?`<span class="ts">${rows.length} compteur${pl} analysé${pl} : <b style="color:${bad.length?'#b91c1c':'inherit'}">${bad.length} au-dessus de la normale</b> · ${low.length} en dessous · ${rows.length-bad.length-low.length} normaux${nno?` · ${nno} sans historique suffisant`:''}</span>`+
-      (bad.length?`<div class="chips">${bad.slice(0,6).map(chip).join('')}${bad.length>6?`<span class="ts">+ ${bad.length-6} autre${bad.length-6>1?'s':''}</span>`:''}</div>`:'<span class="ts" style="color:#15803d;font-weight:700">✅ Rien d’anormal pour la météo de la semaine.</span>'):
-      '<span class="ts">Aucun compteur analysable pour la semaine : il faut des relevés d’index et les DJU correspondants.</span>')+
+      (bad.length?`<div class="chips">${bad.slice(0,6).map(chip).join('')}${bad.length>6?`<span class="ts">+ ${bad.length-6} autre${bad.length-6>1?'s':''}</span>`:''}</div>`:'<span class="ts" style="color:#15803d;font-weight:700">✅ Rien d’anormal pour la météo de '+year+'.</span>'):
+      '<span class="ts">Aucun compteur analysable pour '+year+' : il faut des relevés et les DJU correspondants.</span>')+
     '<a class="ts" href="#derives" style="margin-top:auto;font-weight:700">Voir le synoptique →</a>'}
 $('tileMeteo').addEventListener('click',ev=>{const b=ev.target.closest('[data-dww]');if(!b)return;ev.stopPropagation();ev.preventDefault();meteoWith(()=>mtOpen([b.dataset.dww],b.dataset.nm||''))});
 function tilesRefresh(){safe(djuMerge,'DJU');safe(gazM3Tile,'case gaz');safe(elecTile,'case électricité');safe(djuTile,'case DJU');safe(meteoTile,'case météo');safe(tilesDecor,'cases');safe(tilesDecor,'cases');safe(renderDju,'DJU')}
@@ -1385,7 +1385,7 @@ function render(){
   {const sg=Object.keys(djuB).length+'|'+Object.keys(djuCB).length+'|'+compteurs.map(c=>c.id+(c.valeurs?Object.keys(c.valeurs).length:0)).join(',');if(sg!==djuSig){djuSig=sg;safe(fillCpt,'compteurs')}}
   const ys=[...new Set([...data.map(d=>+d.m.slice(0,4)),...Object.keys(totaux).map(Number),new Date().getFullYear(),year])].sort((a,b)=>b-a);
   $('year').innerHTML=ys.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('');
-  safe(kpis,'cartes');safe(gazM3Tile,'case gaz m3');safe(elecTile,'case électricité');safe(djuTile,'case DJU');safe(sideEco,'économies');safe(renderSankey,'sankey');safe(()=>draw('cE','e','--elec'),'graphique électricité');safe(()=>draw('cG','g','--gaz'),'graphique gaz');safe(drawCumul,'graphique cumul');safe(drawTotal,'graphique total');safe(grids,'relevés');safe(cptEG,'graphiques compteurs principaux');safe(ctlRefresh,'projets à contrôler (jour par jour)');$('pdf').textContent='Télécharger le rapport PDF '+year;
+  safe(kpis,'cartes');safe(gazM3Tile,'case gaz m3');safe(elecTile,'case électricité');safe(djuTile,'case DJU');safe(meteoTile,'case météo');safe(sideEco,'économies');safe(renderSankey,'sankey');safe(()=>draw('cE','e','--elec'),'graphique électricité');safe(()=>draw('cG','g','--gaz'),'graphique gaz');safe(drawCumul,'graphique cumul');safe(drawTotal,'graphique total');safe(grids,'relevés');safe(cptEG,'graphiques compteurs principaux');safe(ctlRefresh,'projets à contrôler (jour par jour)');$('pdf').textContent='Télécharger le rapport PDF '+year;
 }
 const num=v=>v===''?null:+v;
 
