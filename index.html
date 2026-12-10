@@ -1258,7 +1258,7 @@ const keyOk=k=>k==='e'||k==='g'||(typeof k==='string'&&k.startsWith('c:')&&compt
 const keyName=k=>k==='e'?'Électricité (compteur principal)':k==='g'?'Gaz (compteur principal)':k&&k.startsWith('c:')?((compteurs.find(c=>c.id===k.slice(2))||{}).nom||'compteur'):k&&k.startsWith('a:')?(autoNames[k.slice(2)]||k.slice(2)):'';
 /* consommation par jour reconstituée depuis les index : l'écart entre deux relevés est réparti à parts égales sur les jours qui les séparent */
 function dailyCons(m,id){const ds=Object.keys(m).sort(),out={},T=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
-  for(let i=1;i<ds.length;i++){const a=ds[i-1],b=ds[i];if(id&&autoCancel[id+'|'+b])continue;const n=Math.round((T(b)-T(a))/864e5);if(n<1||n>35)continue;let x=m[b]-m[a];if(x<0)x=m[b];
+  for(let i=1;i<ds.length;i++){const a=ds[i-1],b=ds[i];if(id&&autoCancel[id+'|'+b])continue;const n=Math.round((T(b)-T(a))/864e5);if(n<1||n>35)continue;let x=idxDelta(m[a],m[b]);
     for(let k=1;k<=n;k++)out[new Date(T(a)+k*864e5).toISOString().slice(0,10)]=x/n}
   return out}
 /* consommation du mois en cours d'un compteur, et du même mois l'an dernier (à la même date si on a les index) */
@@ -2476,12 +2476,15 @@ const fIdx=v=>fmt(v,v%1?2:0);
 const autoOpen=new Set();
 function autoDates(id){return Object.keys(autoMap[id]||{}).sort()}
 /* remise à zéro d'un compteur : un index plus bas que le précédent = compteur reparti de 0, la consommation de la période est la valeur repartie de 0 */
-function idxSum(m,d0,d1,id){const ds=Object.keys(m).filter(d=>d>=d0&&d<=d1).sort();let t=0;for(let i=1;i<ds.length;i++){if(id&&autoCancel[id+'|'+ds[i]])continue;const x=m[ds[i]]-m[ds[i-1]];t+=x<0?m[ds[i]]:x}return t}
+/* vraie remise à zéro = l'index tombe sous la moitié du précédent (et d'au moins 1) ; une petite baisse (arrondi, saisie tronquée) compte pour 0 */
+const idxRZ=(a,b)=>b<a&&a-b>=1&&b<a*.5;
+const idxDelta=(a,b)=>{const x=b-a;return x>=0?x:idxRZ(a,b)?b:0};
+function idxSum(m,d0,d1,id){const ds=Object.keys(m).filter(d=>d>=d0&&d<=d1).sort();let t=0;for(let i=1;i<ds.length;i++){if(id&&autoCancel[id+'|'+ds[i]])continue;t+=idxDelta(m[ds[i-1]],m[ds[i]])}return t}
 /* écart d'un jour : annulable à la main (rouge, ne compte plus dans la consommation) */
 function stepCell(id,d,pd,m){if(isDju(id)&&m[d]!=null){const x=!!autoCancel[id+'|'+d],b=`<button type="button" class="link edit-only" data-xc="${esc(id)}|${d}" title="${x?'Rétablir ce jour':'Annuler ce jour : il ne comptera plus dans le total du mois'}">${x?'↩':'⊘'}</button>`;return x?`<span class="xc" title="Jour annulé manuellement : il ne compte pas dans le total"><s>${fIdx(m[d])}</s> annulé</span> ${b}`:'+'+fIdx(m[d])+' '+b}
   if(!pd||m[d]==null)return '—';const x=!!autoCancel[id+'|'+d],b=`<button type="button" class="link edit-only" data-xc="${esc(id)}|${d}" title="${x?'Rétablir cet écart':'Annuler cet écart : il ne comptera plus dans la consommation'}">${x?'↩':'⊘'}</button>`;
   return x?`<span class="xc" title="Écart annulé manuellement : il ne compte pas dans la consommation"><s>${idxStep(m[pd],m[d])}</s> annulé</span> ${b}`:idxStep(m[pd],m[d])+' '+b}
-function idxStep(a,b){const x=b-a;if(x>=0)return(x>0?'+':'')+fIdx(x);return'<span class="rz" title="Remise à zéro du compteur : l’index a baissé, la consommation compte la valeur repartie de 0">+'+fIdx(b)+' ↺</span>'}
+function idxStep(a,b){const x=b-a;if(x>=0)return(x>0?'+':'')+fIdx(x);if(!idxRZ(a,b))return'<span title="Légère baisse d’index (arrondi) : ignorée, comptée pour 0">0</span>';return'<span class="rz" title="Remise à zéro du compteur : l’index a baissé, la consommation compte la valeur repartie de 0">+'+fIdx(b)+' ↺</span>'}
 function autoAge(d){const n=new Date();return Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d+'T00:00'))/864e5)}
 const autoNextD={};
 function autoHist(id){
