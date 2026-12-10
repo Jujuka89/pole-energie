@@ -115,7 +115,7 @@ details.tkd{margin-top:12px;border-top:1px solid var(--line)}details.tkd>summary
 .g2 .gt{position:absolute;left:0;top:0;width:120px;line-height:20px;text-align:center;font-size:.74rem;font-weight:700;color:var(--ink);white-space:nowrap}
 .g2 .gf{position:absolute;left:0;top:0;bottom:0;overflow:hidden;background:var(--ok)}.g2 .gf .gt{color:#fff}.g2.cours .gf{background:var(--s-cours)}
 @media (prefers-color-scheme:dark){.g2 .gf .gt{color:#14191b}}
-:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer)>header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;text-align:center}:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer)>header>.btn{grid-column:1;grid-row:1;justify-self:start}:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer)>header>div{grid-column:2;grid-row:1}@media (max-width:760px){:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer)>header{grid-template-columns:1fr}:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer)>header>.btn,:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer)>header>div{grid-column:1}:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer)>header>.btn{grid-row:1}:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer)>header>div{grid-row:2}}#vDju .dhead{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap}#vDju .dyear{display:flex;flex-direction:row;align-items:center;gap:8px;font-weight:600;font-size:1.05rem;color:var(--ink)}#vDju .dyear select{font-size:1.05rem;margin-left:6px}
+:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer,#vDrv)>header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;text-align:center}:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer,#vDrv)>header>.btn{grid-column:1;grid-row:1;justify-self:start}:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer,#vDrv)>header>div{grid-column:2;grid-row:1}@media (max-width:760px){:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer,#vDrv)>header{grid-template-columns:1fr}:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer,#vDrv)>header>.btn,:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer,#vDrv)>header>div{grid-column:1}:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer,#vDrv)>header>.btn{grid-row:1}:is(#vDju,#vRel,#vProj,#vArc,#vChr,#vDer,#vDrv)>header>div{grid-row:2}}#vDju .dhead{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap}#vDju .dyear{display:flex;flex-direction:row;align-items:center;gap:8px;font-weight:600;font-size:1.05rem;color:var(--ink)}#vDju .dyear select{font-size:1.05rem;margin-left:6px}
 #vDash>header{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}#vDash>header>.tools{justify-content:center;align-items:end}
 #popBox{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:150;display:flex;flex-direction:column;gap:10px;width:min(440px,calc(100vw - 24px))}
 .pop{background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:12px 14px;animation:popin .25s ease-out}
@@ -263,7 +263,7 @@ body.out .hist{cursor:default}body.out .hist input{cursor:default}
     <h1>Dashboard Pôle Energie</h1>
     <p class="sub" id="todayStr" style="font-weight:600"></p>
   </div>
-  <div class="tools" style="align-items:end"><label>Année affichée <select id="year"></select></label><a class="btn main" href="#projets">Projets</a><a class="btn main" href="#test">Test</a><a class="btn main" href="#dju">DJU</a><a class="btn main" href="#chronologie">Objectif 2030</a><a class="btn main" href="#derives">Synoptique</a><a class="btn main" href="#releves" id="btnRel" style="position:relative">Relevés<span id="badgeRel" class="bdg" hidden></span></a></div>
+  <div class="tools" style="align-items:end"><label>Année affichée <select id="year"></select></label><a class="btn main" href="#projets">Projets</a><a class="btn main" href="#test">Test</a><a class="btn main" href="#dju">DJU</a><a class="btn main" href="#chronologie">Objectif 2030</a><a class="btn main" href="#derives">Synoptique</a><a class="btn main" href="#deriv">Dérives</a><a class="btn main" href="#releves" id="btnRel" style="position:relative">Relevés<span id="badgeRel" class="bdg" hidden></span></a></div>
 </header>
 <p id="status2" class="note" role="status"></p>
 <div class="dash">
@@ -455,6 +455,21 @@ body.out .hist{cursor:default}body.out .hist input{cursor:default}
   <p class="note" id="syHint" style="margin:6px 0 8px"></p>
   <div class="sycanvas" id="syCanvas"><svg id="syLines"></svg><div id="syNodes"></div></div>
 </div>
+</div>
+<div id="vDrv" hidden>
+<header>
+  <div>
+    <h1>Dérives</h1>
+    <p class="sub">Consommation de l’année, gain ou perte par rapport à l’année précédente, et où se situent les dérives par rapport à la météo (DJU)</p>
+  </div>
+  <a class="btn" href="#">← Tableau de bord</a>
+</header>
+<div class="dtabs" style="gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><label style="display:flex;flex-direction:row;gap:6px;align-items:center">Année <select id="drvY"></select></label><label style="display:flex;flex-direction:row;gap:6px;align-items:center">Énergie <select id="drvE"><option value="e">⚡ Électricité</option><option value="c">🔥 Gaz</option></select></label><label style="display:flex;flex-direction:row;gap:6px;align-items:center">Sankey sur <select id="drvP"><option value="a">L’année</option><option value="j">Les 7 derniers jours</option></select></label><a class="btn" href="#derives">Voir le synoptique</a></div>
+<div id="drvTop" class="mtsum"></div>
+<div id="drvBoxes" style="display:flex;flex-wrap:wrap;gap:10px;margin:0 0 12px"></div>
+<h2 id="drvSkT" style="margin:10px 0 6px;font-size:1.05rem"></h2>
+<div id="drvSk" style="overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px"></div>
+<p class="note" style="margin:6px 0 0">Seule la surconsommation compte (au-dessus de l’attendu selon les DJU) : l’épaisseur de chaque trait est proportionnelle à la dérive en kWh. Cliquez sur un bloc pour l’analyse détaillée.</p>
 </div>
 <div id="vChr" hidden>
 <header>
@@ -3173,7 +3188,62 @@ function renderTest(){
 ['tChaud','tFroid','tElec'].forEach(id=>$(id).addEventListener('change',()=>{$('tMsg').textContent='Choix non enregistré.';renderTest()}));
 $('tName').addEventListener('input',()=>{$('tMsg').textContent='Modifications non enregistrées.'});
 $('tSave').addEventListener('click',()=>{const o={nom:$('tName').value.trim(),chaud:$('tChaud').value,froid:$('tFroid').value,elec:$('tElec').value};testCfg={...testCfg,...o};setDoc(doc(db,'releves','_test'),o,{merge:true}).then(()=>{$('tMsg').textContent='Projet enregistré.'}).catch(refus)});
-function route(){const h=location.hash;document.querySelector('main').classList.toggle('wide',h==='#derives');const r=h==='#releves'||h==='#compteurs',pj=h==='#projets',te=h==='#test',dj=h==='#dju',ch=h==='#chronologie',dv=h==='#derives';$('vDash').hidden=r||pj||te||dj||ch||dv;$('vTest').hidden=!te;if(te)renderTest();if(dv&&$('vDer').hidden){synOpen.clear();synTo.clear();synKey=''}$('vDer').hidden=!dv;if(dv)renderDer();$('vChr').hidden=!ch;$('vDju').hidden=!dj;$('vRel').hidden=!r;$('vProj').hidden=!pj;document.querySelector('main').classList.toggle('wide',!(r||pj||te));window.scrollTo(0,0);Object.values(charts).forEach(c=>c.resize());rsz();Object.values(cptCharts).forEach(c=>c.resize())}
+/* ---------- Page « Dérives » : analyse de l'année (météo + gain vs année précédente), 7 derniers jours et Sankey des dérives ---------- */
+let drvY=null,drvE='e',drvP='a';try{const v=localStorage.getItem('drvE');if(v==='c')drvE='c';if(localStorage.getItem('drvP')==='j')drvP='j'}catch(e){}
+function drvWith(fn){const p0=derP,c0=derC;derC='d';derP='y'+drvY;try{return fn()}finally{derP=p0;derC=c0}}
+/* arbre des dérives (surconsommation > 0 en kWh) : bâtiment → TGBT / sous-station → départ, d'après le synoptique de l'énergie choisie */
+function drvTree(en,by,meas){
+  const D=synoD[en];if(!D||!D.nodes)return null;
+  const leaf=(key,nom)=>{const c=key?by[key]:null;if(!c)return null;const v=meas(c);return v!=null&&v>0?{name:nom||c.nom,val:v,keys:[key]}:null};
+  const grp=(name,ch)=>{ch=ch.filter(Boolean);if(!ch.length)return null;ch.sort((a,b)=>b.val-a.val);return{name,val:ch.reduce((t,x)=>t+x.val,0),children:ch,keys:[].concat(...ch.map(x=>x.keys))}};
+  const bats=Object.keys(D.nodes).filter(i=>D.nodes[i].t==='bat').sort((x,y)=>(D.nodes[x].o||0)-(D.nodes[y].o||0)),out=[];
+  bats.forEach(id=>{const n=D.nodes[id],kids=Object.keys(D.nodes).filter(i=>D.nodes[i].parent===id&&(D.nodes[i].t==='tgbt'||D.nodes[i].t==='ss')).sort((x,y)=>(D.nodes[x].o||0)-(D.nodes[y].o||0));let ch=[];
+    kids.forEach(i=>{const c=D.nodes[i],nm=c.nom||(c.t==='ss'?'Sous-station':'TGBT'),own=c.c?leaf(c.c,nm):null;
+      if(c.c&&by[c.c]){ch.push(own)}else ch.push(grp(nm,Object.values(c.deps||{}).filter(d=>d.c).map(d=>leaf(d.c,d.nom))))});
+    if(!kids.length){if(n.c)ch.push(leaf(n.c,n.nom));else if(en==='e')(derDeps[slug(n.nom||'')]||[]).forEach(d=>ch.push(leaf(d.c,d.nom)))}
+    const g=grp(n.nom||'Bâtiment',ch);if(g)out.push(g)});
+  out.sort((a,b)=>b.val-a.val);if(!out.length)return null;
+  return{name:en==='e'?'⚡ Électricité':'🔥 Gaz',val:out.reduce((t,x)=>t+x.val,0),children:out,keys:[].concat(...out.map(x=>x.keys)),root:true}}
+function drvSankey(root,color){
+  const cols=[];(function walk(n,d){n.d=d;(cols[d]||(cols[d]=[])).push(n);(n.children||[]).forEach(c=>walk(c,d+1))})(root,0);
+  const ND=cols.length,GAP=8,NW=14,W=1100,LAB=250,X0=8,maxN=Math.max(...cols.map(c=>c.length)),avail=Math.max(280,Math.min(560,maxN*30)),sc=avail/root.val,
+    colX=d=>X0+d*((W-LAB-X0-NW)/Math.max(1,ND-1)),hOf=n=>Math.max(3,n.val*sc);let H=0;
+  cols.forEach(c=>{let y=10;c.forEach(n=>{n.x=colX(n.d);n.y=y;n.h=hOf(n);y+=n.h+GAP});H=Math.max(H,y+6)});
+  let links='',nodes='';
+  const walkL=n=>{let off=0;(n.children||[]).forEach(c=>{const t=Math.max(1,c.val*sc),x1=n.x+NW,x2=c.x,mx=(x1+x2)/2,y1=n.y+off,y2=c.y;off+=t;
+    links+=`<path d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}L${x2} ${y2+t}C${mx} ${y2+t} ${mx} ${y1+t} ${x1} ${y1+t}Z" fill="${color}" fill-opacity=".32" stroke="none"><title>${esc(n.name)} → ${esc(c.name)} : ${fE(c.val)}</title></path>`;walkL(c)})};walkL(root);
+  cols.forEach(c=>c.forEach(n=>{const lf=!n.children,col=n.root?'#334155':lf?'#dc2626':'#f59e0b',nm=n.name.length>38?n.name.slice(0,37)+'…':n.name;
+    nodes+=`<g class="drvn" data-k="${esc(encodeURIComponent(JSON.stringify(n.keys)))}" data-nm="${esc(n.name)}" style="cursor:pointer"><title>${esc(n.name)} : ${fE(n.val)} de dérive — cliquez pour l’analyse détaillée</title><rect x="${n.x}" y="${n.y}" width="${NW}" height="${n.h}" rx="2" fill="${col}"/><text x="${n.x+NW+6}" y="${n.y+n.h/2+4}" style="fill:var(--ink);font:600 11.5px system-ui,sans-serif;paint-order:stroke;stroke:var(--card);stroke-width:3.5px;stroke-linejoin:round">${esc(nm)} · ${fE(n.val)}</text></g>`}));
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Sankey des dérives" style="display:block;min-width:760px;max-width:100%">${links}${nodes}</svg>`}
+function renderDrv(){
+  const el=$('drvTop');if(!el)return;
+  const ys=derYears();if(drvY==null||!ys.includes(drvY))drvY=ys.includes(year)?year:ys[0];
+  $('drvY').innerHTML=ys.map(y=>`<option value="${y}"${y===drvY?' selected':''}>${y}</option>`).join('');$('drvE').value=drvE;$('drvP').value=drvP;
+  const by=Object.fromEntries(derCounters().map(c=>[c.key,c])),Y=drvY;
+  drvWith(()=>{
+    const ks=new Set();Object.values(derDeps||{}).forEach(a=>(a||[]).forEach(d=>d&&d.c&&ks.add(d.c)));
+    Object.values(synoD||{}).forEach(D=>{if(D&&D.nodes)Object.values(D.nodes).forEach(n=>{if(n.c)ks.add(n.c);Object.values(n.deps||{}).forEach(d=>d&&d.c&&ks.add(d.c))})});
+    const rows=[],wrows=[];let wn=0,nno=0;
+    ks.forEach(k=>{const c=by[k];if(!c||derFac(c)==null)return;const m=derMeasure(c);if(!m)return;if(m.wk){wn++;if(m.wk.v.lv>0)wrows.push({c,pct:m.wk.pct,v:m.wk.v,d:(m.wk.cons-m.wk.exp)*derFac(c)})}if(!m.mt){nno++;return}
+      const bs=m.base!=null?m.base:m.cur,pct=(bs-m.prev)/m.prev;rows.push({c,pct,v:mtVerdict(pct,m.tol),d:(bs-m.prev)*derFac(c)})});
+    const bad=rows.filter(r=>r.v.lv>0).sort((a,b)=>b.d-a.d),low=rows.filter(r=>r.v.lv<0);wrows.sort((a,b)=>b.d-a.d);
+    const chip=r=>`<button type="button" class="chip" data-dk="${esc(r.c.key)}" data-nm="${esc(r.c.nom)}" title="Ouvrir l’analyse détaillée">${r.v.ic} ${esc(r.c.nom)} <b style="color:${r.v.col}">${r.pct>0?'+':'−'}${fmt(Math.abs(r.pct)*100,0)} %</b> <small>(${r.d>0?'+':'−'}${fE(Math.abs(r.d))})</small></button>`;
+    const yl=[['⚡ Électricité','e'],['🔥 Gaz','g']].map(([nm,k])=>{const c=by[k],f=c?derFac(c):null,m=c&&f!=null?derMeasure(c):null;if(!m)return '';const yy=m.yy?{b:m.yy.b*f,p:m.yy.p*f}:null;return `<div style="font-size:1.05rem">${nm} : <b>${fE(m.cur*f)}</b>${yy?derYY(yy,fE):' <small>(pas d’année précédente comparable)</small>'}</div>`}).join('');
+    el.innerHTML=`<div>📈 <b>Année ${Y}</b> — consommation et gain / perte par rapport à ${Y-1} (mêmes mois)</div><div style="margin:4px 0 0">${yl||'<small>Aucun compteur principal</small>'}</div>`;
+    const bs='flex:1 1 340px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card)';
+    $('drvBoxes').innerHTML=`<div style="${bs}"><b>📅 Surconsommation de l’année ${Y}</b>`+(rows.length?`<div style="margin-top:4px">${rows.length} compteur${rows.length>1?'s':''} analysé${rows.length>1?'s':''} : <b style="color:${bad.length?'#b91c1c':'inherit'}">${bad.length} au-dessus de la normale</b> · ${low.length} en dessous · ${rows.length-bad.length-low.length} normaux${nno?` · ${nno} sans historique suffisant`:''}</div>`+(bad.length?`<div class="chips">${bad.map(chip).join('')}</div>`:'<div style="margin-top:4px;color:#15803d">✅ Rien d’anormal pour la météo de l’année.</div>'):'<div style="margin-top:4px">Aucun compteur analysable (relevés ou DJU manquants).</div>')+'</div>'+
+      `<div style="${bs}"><b>🕖 Surconsommation des 7 derniers jours</b>`+(wn?`<div style="margin-top:4px">${wn} compteur${wn>1?'s':''} analysé${wn>1?'s':''} : <b style="color:${wrows.length?'#b45309':'inherit'}">${wrows.length} au-dessus de l’attendu</b> pour la météo de la semaine</div>`+(wrows.length?`<div class="chips">${wrows.map(chip).join('')}</div>`:'<div style="margin-top:4px;color:#15803d">✅ Aucune dérive sur les 7 derniers jours.</div>'):'<div style="margin-top:4px">Pas assez de relevés ou de DJU sur les 7 derniers jours.</div>')+'</div>';
+    const meas=c=>{const f=derFac(c);if(f==null)return null;const m=derMeasure(c);if(!m)return null;if(drvP==='j')return m.wk?(m.wk.cons-m.wk.exp)*f:null;return m.mt?((m.base!=null?m.base:m.cur)-m.prev)*f:null};
+    const root=drvTree(drvE,by,meas),per=drvP==='j'?'les 7 derniers jours':'l’année '+Y;
+    $('drvSkT').textContent='Où vont les dérives : '+(drvE==='e'?'électricité':'gaz')+' · '+per;
+    $('drvSk').innerHTML=root?drvSankey(root,drvE==='e'?'#2563eb':'#ea580c'):'<p class="note" style="margin:14px">✅ Aucune dérive à répartir pour '+per+' (ou synoptique ' +(drvE==='e'?'électricité':'gaz')+' sans compteurs reliés).</p>'})}
+$('drvY').onchange=ev=>{drvY=+ev.target.value;renderDrv()};
+$('drvE').onchange=ev=>{drvE=ev.target.value==='c'?'c':'e';try{localStorage.setItem('drvE',drvE)}catch(e){}renderDrv()};
+$('drvP').onchange=ev=>{drvP=ev.target.value==='j'?'j':'a';try{localStorage.setItem('drvP',drvP)}catch(e){}renderDrv()};
+$('vDrv').addEventListener('click',ev=>{let keys=null,nm='';const c=ev.target.closest('[data-dk]'),g=ev.target.closest('.drvn');
+  if(c){keys=[c.dataset.dk];nm=c.dataset.nm||''}else if(g){try{keys=JSON.parse(decodeURIComponent(g.dataset.k))}catch(e){}nm=g.dataset.nm||''}
+  if(keys&&keys.length)drvWith(()=>mtOpen(keys,nm))});
+function route(){const h=location.hash;document.querySelector('main').classList.toggle('wide',h==='#derives'||h==='#deriv');const r=h==='#releves'||h==='#compteurs',pj=h==='#projets',te=h==='#test',dj=h==='#dju',ch=h==='#chronologie',dv=h==='#derives',dr=h==='#deriv';$('vDash').hidden=r||pj||te||dj||ch||dv||dr;$('vDrv').hidden=!dr;if(dr)safe(renderDrv,'page Dérives');$('vTest').hidden=!te;if(te)renderTest();if(dv&&$('vDer').hidden){synOpen.clear();synTo.clear();synKey=''}$('vDer').hidden=!dv;if(dv)renderDer();$('vChr').hidden=!ch;$('vDju').hidden=!dj;$('vRel').hidden=!r;$('vProj').hidden=!pj;document.querySelector('main').classList.toggle('wide',!(r||pj||te));window.scrollTo(0,0);Object.values(charts).forEach(c=>c.resize());rsz();Object.values(cptCharts).forEach(c=>c.resize())}
 window.addEventListener('hashchange',route);
 safe(render,'démarrage');safe(route,'navigation');
 auth.languageCode='fr';
