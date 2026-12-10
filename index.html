@@ -2227,6 +2227,8 @@ function meteoPeriod(c,from,to){
   const r=mtExpect(mtMonths(c),from,to,[from,to],'c'+c.key);meteoCache.set(ck,r);return r}
 function meteoYear(c,Y){
   const ck='Y|'+c.key+Y;if(meteoCache.has(ck))return meteoCache.get(ck);
+  /* même calcul que la fenêtre « analyse détaillée » : un seul modèle appris hors de la période, appliqué à toute la période (sinon la ligne et le détail ne donnent pas le même écart) */
+  {const rg=yearRange(c,Y),e=rg?meteoPeriod(c,rg[0],rg[1]):null;if(e){const r={exp:e.exp,tol:e.tol,n:Math.max(1,Math.round(e.days/30))};meteoCache.set(ck,r);return r}}
   const S=derSeries(c.key,c.aid).mon,M={};Object.keys(S).forEach(ym=>{if(S[ym]!=null)M[ym]={days:mtLast(ym),cons:+S[ym]}});
   let exp=0,tq=0,n=0,ok=true;
   Object.keys(M).filter(k=>k.startsWith(Y+'-')).forEach(ym=>{if(!ok)return;const e=mtExpect(M,ym+'-01',mtEnd(ym),[ym+'-01',mtEnd(ym)],'y'+c.key);if(!e){ok=false;return}exp+=e.exp;tq+=(e.tol*e.exp)**2;n++});
@@ -2272,9 +2274,13 @@ function mtSumRender(){const el=$('mtSum');if(!el)return;
 /* fenêtre d'analyse détaillée */
 let mtCh1=null,mtCh2=null;
 function mtClose(){const o=$('mtOv');if(o)o.hidden=true;[mtCh1,mtCh2].forEach(c=>c&&c.destroy());mtCh1=mtCh2=null}
+/* période de l'année Y : du 1er mois relevé jusqu'à la fin du dernier mois, ou jusqu'au dernier relevé si ce mois est en cours */
+function yearRange(c,Y){const ks=Object.keys(derSeries(c.key,c.aid).mon).filter(k=>k.startsWith(Y+'-')).sort();if(!ks.length)return null;
+  const lm=ks[ks.length-1];let to=mtEnd(lm);const m=c.aid&&autoMap[c.aid]?Object.keys(autoMap[c.aid]).sort():[],L=m.length>1?m[m.length-1]:null;
+  if(L&&L.slice(0,7)===lm&&L<to)to=L;return [ks[0]+'-01',to]}
 function mtRangeNow(c){
   if(derP==='c')return derCf&&derCt&&derCf<=derCt?[derCf,derCt]:null;
-  if(derP[0]==='y'){const Y=+derP.slice(1),ks=Object.keys(derSeries(c.key,c.aid).mon).filter(k=>k.startsWith(Y+'-')).sort();return ks.length?[ks[0]+'-01',mtEnd(ks[ks.length-1])]:null}
+  if(derP[0]==='y')return yearRange(c,+derP.slice(1));
   const r=c.aid&&Object.keys(autoMap[c.aid]||{}).length?derCalc(c.aid,derP):null;return r?[dAdd(r.ref,1),r.L]:null}
 /* points « actuels » du graphique conso/jour : 7 derniers jours et dernier jour relevé (compteurs à relevé quotidien) */
 function mtRecent(list,f){
@@ -2343,7 +2349,7 @@ function wkF(x){return x&&x.wk&&x.wk.v.lv>0?' wk':''}
 function wkT(x){return x&&x.wk&&x.wk.v.lv>0?' · '+x.wk.v.ic+' dérive sur 7 jours ('+(x.wk.pct>0?'+':'−')+Math.abs(x.wk.pct*100).toFixed(0)+' %)':''}
 function derMeasure(c){
   if(derP[0]==='y'){const r=derYearCmp(derSeries(c.key,c.aid),+derP.slice(1));if(!r)return null;
-    if(derC==='n')return{cur:r.cur};if(derC==='d'){const w=meteoYear(c,+derP.slice(1)),k=meteoWeek(c),yy=r.prev!=null?{b:r.base,p:r.prev}:null;return w?{cur:r.cur,base:r.cur,prev:w.exp,tol:w.tol,mt:w,wk:k,yy}:{cur:r.cur,wk:k,yy}}if(derC==='p'||derC==='y')return r.prev!=null?{cur:r.cur,base:r.base,prev:r.prev}:{cur:r.cur};
+    if(derC==='n')return{cur:r.cur};if(derC==='d'){const w=meteoYear(c,+derP.slice(1)),k=meteoWeek(c),yy=yearYY(c,r,+derP.slice(1));return w?{cur:r.cur,base:r.cur,prev:w.exp,tol:w.tol,mt:w,wk:k,yy}:{cur:r.cur,wk:k,yy}}if(derC==='p'||derC==='y')return r.prev!=null?{cur:r.cur,base:r.base,prev:r.prev}:{cur:r.cur};
     const p=rangeCons(c.key,c.aid,derPf,derPt);return p!=null?{cur:r.cur,base:r.cur,prev:p}:{cur:r.cur}}
   let cur,from,to;
   if(derP==='c'){from=derCf;to=derCt;cur=rangeCons(c.key,c.aid,from,to);if(cur==null)return null}
@@ -2817,6 +2823,12 @@ function derYearCmp(S,Y){
   const diff=prev!=null?base-prev:null,pct=prev?diff/prev*100:null;
   return{cur,n,annual,prev,base,same,diff,pct,first:A[0],last:A[A.length-1]}}
 /* gain / perte de l'année par rapport à l'année précédente (mêmes mois), affiché en plus de l'analyse météo */
+/* gain vs année précédente : si le dernier mois est en cours, on le compare aux mêmes jours de l'année précédente (et non au mois entier) */
+function yearYY(c,r,Y){if(!r||r.prev==null)return null;let b=r.base,p=r.prev;
+  if(c.aid&&c.key!=='e'&&c.key!=='g'&&!c.key.startsWith('s:')&&autoMap[c.aid]){const ds=Object.keys(autoMap[c.aid]).sort(),L=ds[ds.length-1],lm=r.last;
+    if(L&&lm&&L.slice(0,7)===lm&&L<mtEnd(lm)){const ms2=(Y-1)+lm.slice(4)+'-01',d2=(Y-1)+L.slice(4),pv2=ds.filter(d=>d<ms2).pop(),e2=ds.filter(d=>d<=d2).pop(),S=derSeries(c.key,c.aid).mon,full=S[(Y-1)+lm.slice(4)];
+      if(pv2&&e2&&e2>pv2&&full!=null)p=p-full+idxSum(autoMap[c.aid],pv2,e2,c.aid)}}
+  return{b,p}}
 function derYY(yy,fmtV){if(!yy||!(yy.p>0)||derP[0]!=='y')return '';const d=yy.b-yy.p,q=d/yy.p*100,Y=+derP.slice(1);if(Math.abs(q)<0.05)return ` <span style="font-weight:700;white-space:nowrap" title="Identique à ${Y-1}">vs ${Y-1} : 0 %</span>`;const sg=d>0?'+':'−';
   return ` <span style="color:${d>0?'#b91c1c':'#15803d'};font-weight:700;white-space:nowrap" title="Gain / perte par rapport à ${Y-1} (mêmes mois) : ${esc(fmtV(yy.b))} en ${Y} contre ${esc(fmtV(yy.p))} en ${Y-1}">${d>0?'▲':'▼'} vs ${Y-1} : ${sg}${fmt(Math.abs(q),1)} % <small>(${sg}${esc(fmtV(Math.abs(d)))})</small></span>`}
 function derDelta(r,fmtV,unit){ /* vert avec "−" = économie, rouge avec "+" = hausse */
