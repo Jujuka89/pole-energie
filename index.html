@@ -1866,7 +1866,7 @@ const openC=new Set(),initY=new Set();
 const ymKey=(y,m)=>y+'-'+String(m).padStart(2,'0');
 function listenCpt(){
   if(unsubC)unsubC();
-  unsubC=onSnapshot(collection(db,'compteurs'),snap=>{compteurs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.cree||0)-(b.cree||0));const gz0=(gazHybKey()||'')+'|'+gazHyb.sig;safe(cumulSomme,'cumul de compteurs');safe(()=>{gazHybState();const gz1=(gazHybKey()||'')+'|'+gazHyb.sig;if(gz1!==gz0&&data.length)render()},'page 1 : gaz en m³');renderCpt();safe(cptAutoFill,'cumul : verrous');renderProj();safe(renderTest,'test');safe(renderDer,'dérives')},
+  unsubC=onSnapshot(collection(db,'compteurs'),snap=>{compteurs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.cree||0)-(b.cree||0));const gz0=(gazHybKey()||'')+'|'+gazHyb.sig;safe(cumulSomme,'cumul de compteurs');safe(()=>{gazHybState();const gz1=(gazHybKey()||'')+'|'+gazHyb.sig;if(gz1!==gz0&&data.length){render();safe(renderChr,'Objectif 2030');safe(renderDju,'DJU')}},'page 1 : gaz en m³');renderCpt();safe(cptAutoFill,'cumul : verrous');renderProj();safe(renderTest,'test');safe(renderDer,'dérives')},
     ()=>{compteurs=[];$('cList').innerHTML='<p class="empty">Lecture impossible : vérifiez les règles Firestore (collection « compteurs »).</p>'});
 }
 function buildCpt(){
@@ -2063,7 +2063,7 @@ function chrBuild(){
   const labels=[];for(let y=sy;y<=ey;y++)for(let m=1;m<=12;m++){if(y*12+m>ey*12+em)break;labels.push(ymKey(y,m))}
   const E={},G={};let ann=false;for(let y=sy;y<=ey;y++){E[y]=sp(y,'e');G[y]=sp(y,'g');if(annualOnly(y,'e')||annualOnly(y,'g'))ann=true}
   const at=(A,l)=>{const v=A[+l.slice(0,4)][+l.slice(5)-1];return v!=null?v/1000:null},e=labels.map(l=>at(E,l)),g=labels.map(l=>at(G,l));
-  const roll=labels.map((_,i)=>{if(i<11)return null;let t=0;for(let k=i-11;k<=i;k++){if(e[k]==null||g[k]==null)return null;t+=e[k]+g[k]}return t});
+  const nowYm=ymKey(now.getFullYear(),now.getMonth()+1),roll=labels.map((_,i)=>{if(i<11||labels[i]>=nowYm)return null;let t=0;for(let k=i-11;k<=i;k++){if(e[k]==null||g[k]==null)return null;t+=e[k]+g[k]}return t});
   const pos=d=>{const y=+d.slice(0,4),m=+d.slice(5,7),dd=+d.slice(8,10),dim=new Date(y,m,0).getDate();return(y-sy)*12+(m-1)+(dd-.5)/dim-.5};
   const tE=yearTotal(REF,'e'),tG=yearTotal(REF,'g'),base=full(REF,'e')&&full(REF,'g')&&tE!=null&&tG!=null?(tE+tG)/1000:null;
   let last=-1;roll.forEach((v,i)=>{if(v!=null)last=i});
