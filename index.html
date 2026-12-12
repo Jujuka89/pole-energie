@@ -275,7 +275,7 @@ body.out .hist{cursor:default}body.out .hist input{cursor:default}
 <section><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px"><h2 id="totTitle" style="margin:0">Énergie totale par mois : électricité + gaz (MWh)</h2><label>Affichage <select id="totMode"><option value="annee">Année affichée</option><option value="toutes">Toutes les années depuis 2018</option></select></label></div><p id="ecoRef" style="margin:0 0 12px"></p><div class="box"><canvas id="cT"></canvas></div><p class="note" id="totNote" hidden>Gain de chaque année par rapport à l’année précédente (2019 est comparée à 2018, l’année de référence) : vert = moins consommé, rouge = plus consommé.</p></section>
 <div class="charts" style="margin-top:16px">
   <section><h2>Électricité (MWh par mois)</h2><div class="box"><canvas id="cE"></canvas></div></section>
-  <section><h2>Gaz (MWh par mois)</h2><div class="box"><canvas id="cG"></canvas></div></section>
+  <section><h2>Gaz (MWh par mois)</h2><div class="box"><canvas id="cG"></canvas></div><p class="note" id="gazSrc"></p></section>
 </div>
 <section style="text-align:center">
   <button class="main" id="pdf" type="button" style="padding:12px 24px">Télécharger le rapport PDF</button>
@@ -600,7 +600,39 @@ function listen(){
     if(first&&data.length){year=Math.max(...data.map(d=>+d.m.slice(0,4)))}first=false;status('');render();safe(gazSync,'gaz mensuel');safe(renderDju,'DJU');safe(renderChr,'chronologie');safe(renderTest,'test');
   },()=>{data=[];render();status('Lecture impossible : connectez-vous ou vérifiez les règles Firestore.')});
 }
-const val=(y,k)=>Array.from({length:12},(_,i)=>{const r=data.find(d=>d.m===`${y}-${String(i+1).padStart(2,'0')}`);return r&&r[k]!=null?r[k]:null});
+const valRaw=(y,k)=>Array.from({length:12},(_,i)=>{const r=data.find(d=>d.m===`${y}-${String(i+1).padStart(2,'0')}`);return r&&r[k]!=null?r[k]:null});
+/* ===== Gaz des graphiques : compteur « Gaz total » (m³) depuis GAZ_M3_DEBUT, factures avant (et pour les mois sans relevé) =====
+   - le compteur utilisé est le même que la case « Gaz m³ » (✎ pour le changer)
+   - GAZ_KWH_M3 : null = coefficient kWh/m³ calculé d'après vos factures (kWh facturés ÷ m³ relevés, mois où l'on a les deux) ; sinon une valeur fixe, ex. 11.2 */
+const GAZ_M3_DEBUT='2024-01';
+const GAZ_KWH_M3=null;
+let gazHyb={sig:''};
+function gazHybKey(){let k=null;try{k=gazKey()}catch(e){}return k&&/^[ca]:/.test(k)?k:null}
+function gazHybRaw(key,ym){let id,man=null;
+  if(key.startsWith('c:')){const c=compteurs.find(x=>x.id===key.slice(2));if(!c)return null;id=slug(c.nom||'');const v=(c.valeurs||{})[ym];man=v!=null?v:null}
+  else id=key.slice(2);
+  const r=autoMonth(id,ym);if(r&&r.v!=null&&r.v>=0&&!r.partial)return r.v;
+  return man}
+function gazHybState(){
+  const key=gazHybKey();if(!key)return null;
+  const c=key.startsWith('c:')?(compteurs.find(x=>x.id===key.slice(2))||null):null;if(key.startsWith('c:')&&!c)return null;
+  const id=c?slug(c.nom||''):key.slice(2),am=autoMap[id]||{},ak=Object.keys(am),vv=(c&&c.valeurs)||{},vk=Object.keys(vv);
+  let as=0,vs=0,gs=0;ak.forEach(k=>{as+=+am[k]||0});vk.forEach(k=>{vs+=+vv[k]||0});data.forEach(d=>{gs+=+d.g||0});
+  const sig=[key,data.length,gs,ak.length,as,vk.length,vs,GAZ_KWH_M3,GAZ_M3_DEBUT].join('|');
+  if(gazHyb.sig===sig)return gazHyb.key?gazHyb:null;
+  const now=new Date(),nowYm=ymKey(now.getFullYear(),now.getMonth()+1),mon={};
+  for(let y=+GAZ_M3_DEBUT.slice(0,4),m=+GAZ_M3_DEBUT.slice(5);ymKey(y,m)<=nowYm;){const q=ymKey(y,m),v=gazHybRaw(key,q);if(v!=null)mon[q]=v;if(++m>12){m=1;y++}}
+  const u=String((c&&c.unite)||'').toLowerCase().replace(/\s/g,''),um=/mwh/.test(u)?1000:/kwh/.test(u)?1:null;
+  let coef;
+  if(um!=null)coef=um;
+  else if(GAZ_KWH_M3!=null)coef=GAZ_KWH_M3;
+  else{let a=0,b=0;Object.keys(mon).forEach(q=>{if(q>=nowYm)return;const d=data.find(x=>x.m===q);if(d&&d.g>0&&mon[q]>0){a+=d.g;b+=mon[q]}});coef=b?a/b:11}
+  gazHyb={sig,key,coef,um,mon,start:GAZ_M3_DEBUT};return gazHyb}
+const val=(y,k)=>{const a=valRaw(y,k);if(k!=='g')return a;const h=gazHybState();if(!h)return a;
+  return a.map((v,i)=>{const m=h.mon[y+'-'+String(i+1).padStart(2,'0')];return m!=null?m*h.coef:v})};
+function gazSrcNote(){const el=$('gazSrc');if(!el)return;const h=gazHybState();
+  if(!h){el.textContent='Source : factures de gaz.';return}
+  el.textContent='Source : compteur « '+keyName(h.key)+' » depuis '+MOISL[+h.start.slice(5)-1].toLowerCase()+' '+h.start.slice(0,4)+(h.um==null?' ('+fmt(h.coef,2)+' kWh/m³'+(GAZ_KWH_M3==null?', calculé d’après vos factures':'')+')':'')+' ; factures de gaz avant cette date et pour les mois sans relevé.'}
 const priceOf=(y,k,d)=>{const a=prices.a&&prices.a[y]&&prices.a[y][k];return a!=null?a:(d&&d['c'+k]!=null?d['c'+k]:prices[k])};
 const costOf=(d,k)=>{const p=priceOf(+d.m.slice(0,4),k,d);return d[k]!=null&&p!=null?{v:d[k]/1000*p}:null};
 const costArr=(y,k)=>Array.from({length:12},(_,i)=>{const d=data.find(x=>x.m===`${y}-${String(i+1).padStart(2,'0')}`);const r=d&&costOf(d,k);return r?r.v:null});
@@ -1245,10 +1277,10 @@ function grids(){
   q('data-c').forEach(el=>{if(el===act)return;const[m,k]=el.dataset.c.split('|'),d=data.find(x=>x.m===m);el.value=d&&d[k]!=null?d[k]:''});
   q('data-px').forEach(el=>{if(el===act)return;const[y,k]=el.dataset.px.split('|'),v=prices.a&&prices.a[y]&&prices.a[y][k];el.value=v!=null?v:''});
   q('data-cost').forEach(el=>{const[m,k]=el.dataset.cost.split('|'),d=data.find(x=>x.m===m),r=d&&costOf(d,k);el.textContent=r?fmt(r.v,0):'–'});
-  q('data-tot').forEach(el=>{const[y,k]=el.dataset.tot.split('|'),n=count(val(+y,k));el.textContent=fmt(sum(val(+y,k)));el.hidden=n===0});
-  q('data-t').forEach(el=>{const[y,k]=el.dataset.t.split('|');el.hidden=count(val(+y,k))>0;if(el===act)return;const v=totaux[y]&&totaux[y][k];el.value=v!=null?v:''});
+  q('data-tot').forEach(el=>{const[y,k]=el.dataset.tot.split('|'),n=count(valRaw(+y,k));el.textContent=fmt(sum(valRaw(+y,k)));el.hidden=n===0});
+  q('data-t').forEach(el=>{const[y,k]=el.dataset.t.split('|');el.hidden=count(valRaw(+y,k))>0;if(el===act)return;const v=totaux[y]&&totaux[y][k];el.value=v!=null?v:''});
   q('data-totc').forEach(el=>{const[y,k]=el.dataset.totc.split('|'),a=costArr(+y,k);let t='–';if(count(a))t=fmt(sum(a));else if(annualOnly(+y,k)){const pr=priceOf(+y,k,null);if(pr!=null)t=fmt(totaux[y][k]/1000*pr)}el.textContent=t});
-  q('data-n').forEach(el=>{const[y,k]=el.dataset.n.split('|'),n=count(val(+y,k));el.textContent=n+'/12 relevés'+(annualOnly(+y,k)?' · total annuel':'')});
+  q('data-n').forEach(el=>{const[y,k]=el.dataset.n.split('|'),n=count(valRaw(+y,k));el.textContent=n+'/12 relevés'+(annualOnly(+y,k)?' · total annuel':'')});
   gridAutoFill();safe(applyMasques,'lignes masquées');
 }
 const safe=(f,l)=>{try{f()}catch(e){console.error(l,e);if(window.__showErr)window.__showErr(l+' : '+(e&&e.message||e))}};
@@ -1264,6 +1296,7 @@ function dailyCons(m,id){const ds=Object.keys(m).sort(),out={},T=s=>Date.UTC(+s.
   return out}
 /* consommation du mois en cours d'un compteur, et du même mois l'an dernier (à la même date si on a les index) */
 function tileCmp(key){if(!key)return null;
+  if(key==='g'){const h=gazHybState();if(h){const r=tileCmp(h.key);if(r&&r.cur!=null){const f=h.coef/1000,sc=x=>x==null?null:x*f;return{...r,cur:sc(r.cur),ly:sc(r.ly),curCmp:sc(r.curCmp),dayC:sc(r.dayC),dayL:sc(r.dayL),unit:'MWh'}}}}
   const now=new Date(),ym=ymKey(now.getFullYear(),now.getMonth()+1),ymL=ymKey(now.getFullYear()-1,now.getMonth()+1);
   let id,dv=1,unit='',man;
   if(key==='e'||key==='g'){id=key;dv=AUTO_DIV;unit='MWh';man=q=>{const x=data.find(r=>r.m===q);return x&&x[key]!=null?x[key]/AUTO_DIV:null}}
@@ -1398,7 +1431,7 @@ function render(){
   {const sg=Object.keys(djuB).length+'|'+Object.keys(djuCB).length+'|'+compteurs.map(c=>c.id+(c.valeurs?Object.keys(c.valeurs).length:0)).join(',');if(sg!==djuSig){djuSig=sg;safe(fillCpt,'compteurs')}}
   const ys=[...new Set([...data.map(d=>+d.m.slice(0,4)),...Object.keys(totaux).map(Number),new Date().getFullYear(),year])].sort((a,b)=>b-a);
   $('year').innerHTML=ys.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('');
-  safe(gazM3Tile,'case gaz m3');safe(elecTile,'case électricité');safe(djuTile,'case DJU');safe(meteoTile,'case météo');safe(sideEco,'économies');safe(renderSankey,'sankey');safe(()=>draw('cE','e','--elec'),'graphique électricité');safe(()=>draw('cG','g','--gaz'),'graphique gaz');safe(drawCumul,'graphique cumul');safe(drawTotal,'graphique total');safe(grids,'relevés');safe(cptEG,'graphiques compteurs principaux');safe(ctlRefresh,'projets à contrôler (jour par jour)');$('pdf').textContent='Télécharger le rapport PDF '+year;
+  safe(gazM3Tile,'case gaz m3');safe(elecTile,'case électricité');safe(djuTile,'case DJU');safe(meteoTile,'case météo');safe(sideEco,'économies');safe(renderSankey,'sankey');safe(()=>draw('cE','e','--elec'),'graphique électricité');safe(()=>draw('cG','g','--gaz'),'graphique gaz');safe(gazSrcNote,'source du gaz');safe(drawCumul,'graphique cumul');safe(drawTotal,'graphique total');safe(grids,'relevés');safe(cptEG,'graphiques compteurs principaux');safe(ctlRefresh,'projets à contrôler (jour par jour)');$('pdf').textContent='Télécharger le rapport PDF '+year;
 }
 const num=v=>v===''?null:+v;
 
@@ -1951,7 +1984,7 @@ function applyMasques(){
   /* électricité et gaz principaux */
   ['e','g'].forEach(k=>{const root=$(k==='e'?'gridsE':'gridsG');if(!root)return;
     root.querySelectorAll('details.yr').forEach(el=>{const bd=el.querySelector('[data-n]');if(!bd)return;const y=bd.dataset.n.split('|')[0];
-      mark(el.querySelector(':scope>summary'),'y|'+k+'|'+y,count(val(+y,k))===0&&!(totaux[y]&&totaux[y][k]!=null)&&!aHas(k,y+'-'),[el])});
+      mark(el.querySelector(':scope>summary'),'y|'+k+'|'+y,count(valRaw(+y,k))===0&&!(totaux[y]&&totaux[y][k]!=null)&&!aHas(k,y+'-'),[el])});
     root.querySelectorAll('input[data-c]').forEach(inp=>{const[ym,kk]=inp.dataset.c.split('|');if(kk!==k)return;const[tr,nx]=rowsOf(inp);if(!tr)return;const d=data.find(x=>x.m===ym);
       mark(tr.cells[0],'m|'+k+'|'+ym,!(d&&d[k]!=null)&&!aHas(k,ym),[tr,nx])})});
   const n=Object.keys(masques).length,b=$('mxReset');if(b){b.hidden=!n;b.textContent=n?'· '+n+' ligne'+(n>1?'s':'')+' masquée'+(n>1?'s':'')+' : tout réafficher':''}
