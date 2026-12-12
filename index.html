@@ -273,8 +273,6 @@ body.out .hist{cursor:default}body.out .hist input{cursor:default}
 <div class="tiles" id="tiles"><div class="tile g" id="tileGazM3" data-t="gaz" role="button" tabindex="0" title="Cliquer pour ouvrir le compteur dans les relevés"></div><div class="tile e" id="tileElec" data-t="elec" role="button" tabindex="0" title="Cliquer pour ouvrir le compteur dans les relevés"></div><div class="tile d" id="tileDju" data-t="dju" role="button" tabindex="0" title="Cliquer pour ouvrir le compteur dans les relevés"></div><div class="tile m" id="tileMeteo"></div></div>
 <section style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px"><h2 style="margin:0">Cumul de l’énergie depuis janvier (MWh)</h2><label style="display:flex;flex-direction:row;align-items:center;gap:8px;font-size:.92rem;cursor:pointer;color:var(--ink)"><input type="checkbox" id="cumLanesChk" style="width:auto;margin:0"> Événements et projets</label></div><div class="box" id="cumBox" style="height:280px"><canvas id="cC"></canvas><div id="cumTip"></div></div><div id="cumInfo"></div></section>
 <section><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px"><h2 id="totTitle" style="margin:0">Énergie totale par mois : électricité + gaz (MWh)</h2><label>Affichage <select id="totMode"><option value="annee">Année affichée</option><option value="toutes">Toutes les années depuis 2018</option></select></label></div><p id="ecoRef" style="margin:0 0 12px"></p><div class="box"><canvas id="cT"></canvas></div><p class="note" id="totNote" hidden>Gain de chaque année par rapport à l’année précédente (2019 est comparée à 2018, l’année de référence) : vert = moins consommé, rouge = plus consommé.</p></section>
-<div class="kpis" id="kpisTop" style="margin-top:16px"></div>
-<div class="kpis" id="kpis" style="margin-top:16px"></div>
 <div class="charts" style="margin-top:16px">
   <section><h2>Électricité (MWh par mois)</h2><div class="box"><canvas id="cE"></canvas></div></section>
   <section><h2>Gaz (MWh par mois)</h2><div class="box"><canvas id="cG"></canvas></div></section>
@@ -639,18 +637,6 @@ function deltaCost(a,b,k){if(isAnn())return '';const r=cmp(a,b);return r?'<br>'+
 const dc=(a,b,k)=>{if(isAnn())return '';const r=cmp(a,b);return r?pillCost(r,k):delta(k)+(manque(k)?hint():'')};
 const deltaE=(a,b)=>{const r=isAnn()?yearCmp(year):cmp(a,b);if(!r)return `<br><span class="delta flat">Pas de comparaison avec ${year-1}</span>`;const {d,q}=r;
   return `<br><span class="delta ${d>0?'up':d<0?'down':'flat'}">${d>0?'▲ +':d<0?'▼ ':''}${fmt(d/1000)} MWh (${d>0?'+':''}${fmt(q,1)} %) vs ${year-1} (mêmes mois${dayAdj('e')||dayAdj('g')?', mois en cours au jour le jour':''})</span>`};
-function kpis(){
-  const e=sp(year,'e'),g=sp(year,'g'),ce=spc(year,'e'),cg=spc(year,'g'),pe=prix(e,ce),pg=prix(g,cg),
-  c=ce.map((v,i)=>v==null&&cg[i]==null?null:(v||0)+(cg[i]||0)),tot=sum(e)+sum(g),ce1=adjCost('e',ce,spc(year-1,'e')),cg1=adjCost('g',cg,spc(year-1,'g')),c1=tc(ce1,cg1);
-  $('kpisTop').innerHTML=`
-  <div class="kpi c top"><div class="split">
-    <div><span>Énergie totale ${year}</span><b>${mwh(tot)} MWh</b><span>Électricité ${fmt(tot?sum(e)/tot*100:null)} % · gaz ${fmt(tot?sum(g)/tot*100:null)} %</span>${deltaE(tc(adjE('e')[0],adjE('g')[0]),tc(adjE('e')[1],adjE('g')[1]))}</div>
-    <div><span>Coût total ${year}</span><b>${count(c)?fmt(sum(c))+' €':'–'}</b><span>Électricité ${fmt(sum(ce))} € · Gaz ${fmt(sum(cg))} €</span>${deltaCost(c,c1,'t')}</div>
-  </div></div>`;
-  $('kpis').innerHTML=`
-  <div class="kpi e"><span>Électricité ${year}</span><b>${mwh(sum(e))} MWh</b><span>Moyenne ${mwh(count(e)?sum(e)/count(e):null)} MWh/mois</span><br>${dc(ce,ce1,'e')}</div>
-  <div class="kpi g"><span>Gaz ${year}</span><b>${mwh(sum(g))} MWh</b><span>Moyenne ${mwh(count(g)?sum(g)/count(g):null)} MWh/mois</span><br>${dc(cg,cg1,'g')}</div>`;
-}
 const pct=(v,p)=>v==null||p==null||!p?null:(v-p)/p*100;
 /* mois en cours : comparaison au jour le jour (mêmes jours l'an dernier) au lieu du mois entier de l'an dernier */
 function dayAdj(k){if(k!=='e'&&k!=='g')return null;const now=new Date();if(year!==now.getFullYear())return null;let t;try{t=tileCmp(k)}catch(e){return null}
@@ -1412,7 +1398,7 @@ function render(){
   {const sg=Object.keys(djuB).length+'|'+Object.keys(djuCB).length+'|'+compteurs.map(c=>c.id+(c.valeurs?Object.keys(c.valeurs).length:0)).join(',');if(sg!==djuSig){djuSig=sg;safe(fillCpt,'compteurs')}}
   const ys=[...new Set([...data.map(d=>+d.m.slice(0,4)),...Object.keys(totaux).map(Number),new Date().getFullYear(),year])].sort((a,b)=>b-a);
   $('year').innerHTML=ys.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('');
-  safe(kpis,'cartes');safe(gazM3Tile,'case gaz m3');safe(elecTile,'case électricité');safe(djuTile,'case DJU');safe(meteoTile,'case météo');safe(sideEco,'économies');safe(renderSankey,'sankey');safe(()=>draw('cE','e','--elec'),'graphique électricité');safe(()=>draw('cG','g','--gaz'),'graphique gaz');safe(drawCumul,'graphique cumul');safe(drawTotal,'graphique total');safe(grids,'relevés');safe(cptEG,'graphiques compteurs principaux');safe(ctlRefresh,'projets à contrôler (jour par jour)');$('pdf').textContent='Télécharger le rapport PDF '+year;
+  safe(gazM3Tile,'case gaz m3');safe(elecTile,'case électricité');safe(djuTile,'case DJU');safe(meteoTile,'case météo');safe(sideEco,'économies');safe(renderSankey,'sankey');safe(()=>draw('cE','e','--elec'),'graphique électricité');safe(()=>draw('cG','g','--gaz'),'graphique gaz');safe(drawCumul,'graphique cumul');safe(drawTotal,'graphique total');safe(grids,'relevés');safe(cptEG,'graphiques compteurs principaux');safe(ctlRefresh,'projets à contrôler (jour par jour)');$('pdf').textContent='Télécharger le rapport PDF '+year;
 }
 const num=v=>v===''?null:+v;
 
