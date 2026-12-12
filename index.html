@@ -283,7 +283,7 @@ body.out .hist{cursor:default}body.out .hist input{cursor:default}
 </section>
 <section>
   <h2>Comparaison du gaz : factures et compteur <span class="badge">provisoire</span></h2>
-  <p class="note" style="margin:0 0 8px">Mois par mois depuis janvier 2024 : courbe des factures de gaz relevées à la main, et courbe du compteur « Gaz total » (m³ convertis en MWh automatiquement). Le mois en cours n’est pas comparé.</p>
+  <p class="note" style="margin:0 0 8px">Mois par mois depuis janvier 2024 : courbe des factures de gaz relevées à la main, courbe du compteur « Gaz total » (m³ convertis en MWh automatiquement) et courbe des m³ relevés (axe de droite). Le mois en cours n’est pas comparé.</p>
   <div class="box"><canvas id="cGcmp"></canvas></div>
   <p class="note" id="gazCmpNote"></p>
 </section>
@@ -633,7 +633,7 @@ function gazHybState(){
   if(um!=null)coef=um;
   else if(GAZ_KWH_M3!=null)coef=GAZ_KWH_M3;
   else{let a=0,b=0;Object.keys(mon).forEach(q=>{if(q>=nowYm)return;const d=data.find(x=>x.m===q);if(d&&d.g>0&&mon[q]>0){a+=d.g;b+=mon[q]}});coef=b?a/b:11}
-  gazHyb={sig,key,coef,um,mon,start:GAZ_M3_DEBUT};return gazHyb}
+  gazHyb={sig,key,coef,um,mon,start:GAZ_M3_DEBUT,unit:um==null?'m³':String((c&&c.unite)||'').trim()};return gazHyb}
 const val=(y,k)=>{const a=valRaw(y,k);if(k!=='g')return a;const h=gazHybState();if(!h)return a;
   return a.map((v,i)=>{const m=h.mon[y+'-'+String(i+1).padStart(2,'0')];return m!=null?m*h.coef:v})};
 function drawGazCmp(){
@@ -641,16 +641,18 @@ function drawGazCmp(){
   const h=gazHybState(),now=new Date(),nowYm=ymKey(now.getFullYear(),now.getMonth()+1),Q=[];
   for(let y=+GAZ_M3_DEBUT.slice(0,4),m=+GAZ_M3_DEBUT.slice(5);ymKey(y,m)<nowYm;){Q.push(ymKey(y,m));if(++m>12){m=1;y++}}
   const fa=Q.map(q=>{const d=data.find(x=>x.m===q);return d&&d.g!=null?d.g/1000:null}),
-    me=Q.map(q=>h&&h.mon[q]!=null?h.mon[q]*h.coef/1000:null),labels=Q.map(q=>MOIS[+q.slice(5)-1]+' '+q.slice(2,4));
+    me=Q.map(q=>h&&h.mon[q]!=null?h.mon[q]*h.coef/1000:null),vm=Q.map(q=>h&&h.mon[q]!=null?h.mon[q]:null),un=(h&&h.unit)||'m³',c3=getComputedStyle(document.documentElement).getPropertyValue('--m3').trim(),labels=Q.map(q=>MOIS[+q.slice(5)-1]+' '+q.slice(2,4));
   let sa=0,sm=0,n=0;Q.forEach((_,i)=>{if(fa[i]!=null&&me[i]!=null){sa+=fa[i];sm+=me[i];n++}});
   const css=getComputedStyle(document.documentElement),txt=css.getPropertyValue('--mute').trim(),grid=css.getPropertyValue('--line').trim(),c1=css.getPropertyValue('--gaz').trim(),c2=css.getPropertyValue('--accent').trim();
   const ds=[{label:'Factures de gaz (relevé à la main)',data:fa,borderColor:c1,backgroundColor:c1,borderWidth:2.5,pointRadius:3,tension:.2,spanGaps:false},
-    {label:'Compteur m³ converti en MWh (automatique)',data:me,borderColor:c2,backgroundColor:c2,borderWidth:2.5,borderDash:[6,4],pointRadius:3,tension:.2,spanGaps:false}];
-  if(charts.cGcmp){const c=charts.cGcmp;c.data.labels=labels;c.data.datasets=ds;c.options.scales.x.ticks.color=txt;c.options.scales.y.ticks.color=txt;c.options.scales.y.grid.color=grid;c.options.plugins.legend.labels.color=txt;c.update()}
+    {label:'Compteur m³ converti en MWh (automatique)',data:me,borderColor:c2,backgroundColor:c2,borderWidth:2.5,borderDash:[6,4],pointRadius:3,tension:.2,spanGaps:false},
+    {label:'Compteur en '+un+' (axe de droite)',data:vm,borderColor:c3,backgroundColor:c3,borderWidth:2,borderDash:[2,3],pointRadius:2.5,pointStyle:'rectRot',tension:.2,spanGaps:false,yAxisID:'y2'}];
+  if(charts.cGcmp){const c=charts.cGcmp;c.data.labels=labels;c.data.datasets=ds;c.options.scales.x.ticks.color=txt;c.options.scales.y.ticks.color=txt;c.options.scales.y.grid.color=grid;c.options.scales.y2.ticks.color=txt;c.options.scales.y2.title.text=un;c.options.scales.y2.title.color=txt;c.options.plugins.legend.labels.color=txt;c.update()}
   else charts.cGcmp=new Chart(cv,{type:'line',data:{labels,datasets:ds},options:{maintainAspectRatio:false,
-    plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>`${c.dataset.label} : ${fmt(c.parsed.y,1)} MWh`,
+    plugins:{legend:{labels:{color:txt}},tooltip:{callbacks:{label:c=>c.dataset.yAxisID==='y2'?`${c.dataset.label.replace(' (axe de droite)','')} : ${fmt(c.parsed.y,0)} ${un}`:`${c.dataset.label} : ${fmt(c.parsed.y,1)} MWh`,
       afterBody:it=>{const i=it[0].dataIndex;return fa[i]!=null&&me[i]!=null&&fa[i]?'Écart compteur / facture : '+(me[i]-fa[i]>0?'+':'')+fmt((me[i]-fa[i])/fa[i]*100,1)+' %':''}}}},
-    scales:{x:{ticks:{color:txt},grid:{display:false}},y:{beginAtZero:true,title:{display:true,text:'MWh',color:txt},ticks:{color:txt},grid:{color:grid}}}}});
+    scales:{x:{ticks:{color:txt},grid:{display:false}},y:{beginAtZero:true,title:{display:true,text:'MWh',color:txt},ticks:{color:txt},grid:{color:grid}},
+      y2:{position:'right',beginAtZero:true,title:{display:true,text:un,color:txt},ticks:{color:txt},grid:{drawOnChartArea:false}}}}});
   const el=$('gazCmpNote');if(!el)return;
   if(!h){el.textContent='Compteur gaz en m³ introuvable : seules les factures sont tracées. Vérifiez le compteur de la case « Gaz m³ » (✎).';return}
   el.textContent=n?`Sur ${n} mois comparables : factures ${fmt(sa,0)} MWh, compteur ${fmt(sm,0)} MWh (écart ${sm-sa>0?'+':''}${fmt(sa?(sm-sa)/sa*100:0,1)} %).`+(h.um==null?` Coefficient ${fmt(h.coef,2)} kWh/m³`+(GAZ_KWH_M3==null?' calculé d’après ces mêmes factures : les totaux se rejoignent donc, seul l’écart mois par mois est instructif.':'.'):''):'Aucun mois n’a à la fois une facture et un relevé du compteur.'}
