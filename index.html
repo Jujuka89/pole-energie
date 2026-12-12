@@ -1866,7 +1866,7 @@ const openC=new Set(),initY=new Set();
 const ymKey=(y,m)=>y+'-'+String(m).padStart(2,'0');
 function listenCpt(){
   if(unsubC)unsubC();
-  unsubC=onSnapshot(collection(db,'compteurs'),snap=>{compteurs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.cree||0)-(b.cree||0));safe(cumulSomme,'cumul de compteurs');renderCpt();safe(cptAutoFill,'cumul : verrous');renderProj();safe(renderTest,'test');safe(renderDer,'dérives')},
+  unsubC=onSnapshot(collection(db,'compteurs'),snap=>{compteurs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.cree||0)-(b.cree||0));const gz0=(gazHybKey()||'')+'|'+gazHyb.sig;safe(cumulSomme,'cumul de compteurs');safe(()=>{gazHybState();const gz1=(gazHybKey()||'')+'|'+gazHyb.sig;if(gz1!==gz0&&data.length)render()},'page 1 : gaz en m³');renderCpt();safe(cptAutoFill,'cumul : verrous');renderProj();safe(renderTest,'test');safe(renderDer,'dérives')},
     ()=>{compteurs=[];$('cList').innerHTML='<p class="empty">Lecture impossible : vérifiez les règles Firestore (collection « compteurs »).</p>'});
 }
 function buildCpt(){
